@@ -1,0 +1,90 @@
+name: Build & Publish IRNIX Terminal
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cli/**"
+      - ".github/workflows/terminal-release.yml"
+      - "install.ps1"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  terminal:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: npm
+          cache-dependency-path: cli/package-lock.json
+
+      - name: Install, build and test terminal
+        working-directory: cli
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'CLI npm ci failed' }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
+          npm run build:exe
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone terminal EXE build failed' }
+
+      - name: Build terminal installer
+        shell: pwsh
+        run: |
+          choco install nsis -y
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" cli\installer\irnix-cli.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'Terminal installer build failed' }
+
+      - name: Prepare public release assets and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist-terminal | Out-Null
+          $files = @(
+            'cli\release\IRNIX-SHUT-CLI-Portable-x64.exe',
+            'cli\release\IRNIX-SHUT-AGY-Portable-x64.exe',
+            'cli\release\IRNIX-SHUT-CLI-Setup-x64.exe'
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file) -or (Get-Item $file).Length -le 0) {
+              throw "Required terminal output missing: $file"
+            }
+            Copy-Item $file dist-terminal
+          }
+          $sums = @()
+          foreach ($file in Get-ChildItem dist-terminal -File | Sort-Object Name) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sums += "$hash  $($file.Name)"
+          }
+          $sums | Set-Content dist-terminal\SHA256SUMS.txt -Encoding ASCII
+
+      - name: Upload terminal build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRNIX-SHUT-Terminal-Windows-x64
+          path: dist-terminal/*
+
+      - name: Publish public terminal release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: terminal-build-${{ github.run_number }}
+          name: IRNIX SHUT Terminal Build ${{ github.run_number }}
+          make_latest: true
+          generate_release_notes: false
+          files: |
+            dist-terminal/IRNIX-SHUT-CLI-Portable-x64.exe
+            dist-terminal/IRNIX-SHUT-AGY-Portable-x64.exe
+            dist-terminal/IRNIX-SHUT-CLI-Setup-x64.exe
+            dist-terminal/SHA256SUMS.txt
