@@ -178,6 +178,7 @@ try {
     Copy-Item -LiteralPath $irnixExeStage -Destination (Join-Path $BinDir "irnix.exe") -Force
     Copy-Item -LiteralPath $agyExeStage -Destination (Join-Path $BinDir "agy.exe") -Force
     Set-Content -LiteralPath (Join-Path $BinDir "agy.cmd") -Value "@echo off`r`n`"%~dp0agy.exe`" %*`r`n" -Encoding ASCII
+    $irnixPsWrapper = '& "$PSScriptRoot\irnix.exe" @args' + "`r`n" + 'exit $LASTEXITCODE'
     Set-Content -LiteralPath (Join-Path $BinDir "irnix.ps1") -Value $irnixPsWrapper -Encoding UTF8
     Write-Step "Installed standalone Windows executables: irnix.exe and agy.exe (no Node.js dependency required)."
   } else {
@@ -218,12 +219,12 @@ try {
     $agyJs = Join-Path $cliAppDir "dist\agy.js"
     Set-Content -Path (Join-Path $BinDir "irnix.cmd") -Value "@echo off`r`n`"$nodeExe`" `"$irnixJs`" %*`r`n" -Encoding ASCII
     Set-Content -Path (Join-Path $BinDir "agy.cmd") -Value "@echo off`r`n`"$nodeExe`" `"$agyJs`" %*`r`n" -Encoding ASCII
-    Set-Content -Path (Join-Path $BinDir "irnix.ps1") -Value "& `"$nodeExe`" `"$irnixJs`" @args`r`nexit `$LASTEXITCODE" -Encoding UTF8
+
     $irnixPsWrapper = ('& "{0}" "{1}" @args' -f $nodeExe, $irnixJs) + "`r`n" + 'exit $LASTEXITCODE'
     $agyPsWrapper = ('& "{0}" "{1}" @args' -f $nodeExe, $agyJs) + "`r`n" + 'exit $LASTEXITCODE'
     Set-Content -Path (Join-Path $BinDir "irnix.ps1") -Value $irnixPsWrapper -Encoding UTF8
     Set-Content -Path (Join-Path $BinDir "agy.ps1") -Value $agyPsWrapper -Encoding UTF8
-
+  }
   if ($InstallDesktop) {
     $desktopSetup = Join-Path $tempDir "IRNIX-SHUT-Setup-x64.exe"
     if (Download-VerifiedAsset "IRNIX-SHUT-Setup-x64.exe" $desktopSetup) {
