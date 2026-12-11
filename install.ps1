@@ -95,7 +95,7 @@ if ($assets.Count -eq 0) {
   Fail-Irnix "GitHub Release '$tagName' has no downloadable assets yet. Ensure .github/workflows/windows-build.yml completed successfully."
 }
 
-Write-Step ("Found release " + $tagName + " (" + [string]$assets.Count + " assets).")
+Write-Step ('Found release {0} ({1} assets).' -f $tagName, $assets.Count)
 
 function Find-Asset([string]$Name) {
   return $assets | Where-Object { $_.name -eq $Name } | Select-Object -First 1
@@ -112,7 +112,7 @@ function Verify-ExeSignature([string]$ExePath) {
       Write-WarnMsg "Authenticode signature not present (unsigned CI release); integrity relies on SHA-256 checksum."
     }
     default {
-      Fail-Irnix ("Authenticode signature check FAILED (" + [string]$sig.Status + ": " + [string]$sig.StatusMessage + "). Aborting installation.")
+      Fail-Irnix ('Authenticode signature check FAILED ({0}: {1}). Aborting installation.' -f $sig.Status, $sig.StatusMessage)
     }
   }
 }
@@ -247,14 +247,15 @@ try {
   }
 
   try {
-    Add-Type -TypeDefinition @"
+    $interopType = @"
 using System;
 using System.Runtime.InteropServices;
 public class IrnixGhEnv {
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
   public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 }
-"@ -ErrorAction SilentlyContinue
+"@
+    Add-Type -TypeDefinition $interopType -ErrorAction SilentlyContinue
     $res = [UIntPtr]::Zero
     [void][IrnixGhEnv]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, "Environment", 2, 3000, [ref]$res)
   } catch {}
