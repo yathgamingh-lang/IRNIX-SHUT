@@ -20,7 +20,9 @@ test('createPairingCode generates IRN- prefixed crypto-random token', () => {
 });
 
 test('PairingCoordinator allows single-use pairing and blocks replay or brute-force lockout', async () => {
-  const socketPath = process.platform === 'win32'\n    ? `\\\\.\\pipe\\irnix-test-${process.pid}-${Date.now()}`\n    : path.join(os.tmpdir(), `irnix-test-pipe-${Date.now()}.sock`);
+  const socketPath = process.platform === 'win32'
+    ? `\\\\.\\pipe\\irnix-test-${process.pid}-${Date.now()}`
+    : path.join(os.tmpdir(), `irnix-test-pipe-${Date.now()}.sock`);
   const coord = new PairingCoordinator(socketPath, 60_000);
   await coord.start();
 
