@@ -28,8 +28,11 @@ jobs:
           node-version: "22"
 
       - name: Install root dependencies, typecheck, build & run tests
+        shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           npm install
+          if ($LASTEXITCODE -ne 0) { throw 'Root npm install failed' }
           npm run lint
           npm run build
           npx eslint .
