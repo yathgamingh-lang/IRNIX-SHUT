@@ -243,22 +243,11 @@ try {
     Write-Step "Added $BinDir to User PATH."
   }
   if (($env:Path -split ";") -notcontains $BinDir) {
-    $env:Path = "$BinDir;$env:Path"
+    $env:Path = $BinDir + ';' + $env:Path
   }
 
-  try {
-    $interopType = @"
-using System;
-using System.Runtime.InteropServices;
-public class IrnixGhEnv {
-  [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-  public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
-}
-"@
-    Add-Type -TypeDefinition $interopType -ErrorAction SilentlyContinue
-    $res = [UIntPtr]::Zero
-    [void][IrnixGhEnv]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, "Environment", 2, 3000, [ref]$res)
-  } catch {}
+  # PATH is persisted above; omit the optional native environment-broadcast
+  # helper so this installer remains compatible with Windows PowerShell 5.1.
 
   # Preserve existing settings while recording GitHub release repo, activation endpoint & version
   $cfgPath = Join-Path $ConfigDir "config.json"
