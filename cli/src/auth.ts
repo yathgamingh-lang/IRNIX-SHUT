@@ -40,7 +40,10 @@ export function getIrnixHomeDir(): string {
 
 export function getCliConfig(): CliConfig {
   const cfgPath = path.join(getIrnixHomeDir(), 'config.json');
-  const defaultStudio = (process.env.IRNIX_STUDIO_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  // Public Windows builds must use the hosted HTTPS service by default.
+  // Local development can still explicitly set IRNIX_STUDIO_URL / IRNIX_ACTIVATION_URL.
+  const productionDefault = 'https://irnix-shut.onrender.com';
+  const defaultStudio = (process.env.IRNIX_STUDIO_URL || productionDefault).replace(/\/+$/, '');
   const defaultActivation = (process.env.IRNIX_ACTIVATION_URL || defaultStudio).replace(/\/+$/, '');
   const defaults: CliConfig = {
     model: 'IRNIX CORE',
@@ -56,12 +59,25 @@ export function getCliConfig(): CliConfig {
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Partial<CliConfig>;
+    const isLoopback = (value?: string) => {
+      if (!value) return false;
+      try {
+        const host = new URL(value).hostname.toLowerCase();
+        return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+      } catch {
+        return false;
+      }
+    };
+    const migrateStudio = !process.env.IRNIX_STUDIO_URL && isLoopback(parsed.studioUrl);
+    const migrateActivation = !process.env.IRNIX_ACTIVATION_URL && isLoopback(parsed.activationUrl);
     const merged = { ...defaults, ...parsed };
-    if (!parsed.manifestUrl && merged.studioUrl) {
+    if (migrateStudio) merged.studioUrl = defaultStudio;
+    if (migrateActivation) merged.activationUrl = defaultActivation;
+    if ((!parsed.manifestUrl || migrateStudio) && merged.studioUrl) {
       merged.manifestUrl = `${merged.studioUrl.replace(/\/+$/, '')}/api/releases/manifest.json`;
     }
-    if (!parsed.activationUrl && merged.studioUrl) {
-      merged.activationUrl = (process.env.IRNIX_ACTIVATION_URL || merged.studioUrl).replace(/\/+$/, '');
+    if (!parsed.activationUrl || migrateActivation) {
+      merged.activationUrl = defaultActivation;
     }
     return merged;
   } catch {
