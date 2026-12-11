@@ -8,7 +8,7 @@
   Actions performed:
     1. Detects Windows version and CPU architecture (x64).
     2. Queries GitHub Releases API for the latest official version & SHA256SUMS.txt.
-    3. Downloads standalone Windows CLI executables (irnix.exe & agy.exe) — plus
+    3. Downloads standalone Windows CLI executables (irnix.exe & agy.exe) - plus
        optional Desktop installer (-InstallDesktop) or verified bundle fallback.
     4. Verifies cryptographic SHA-256 digests before touching user directories.
     5. Checks Authenticode signatures (aborts on corrupted/tampered signatures).
@@ -57,7 +57,7 @@ $osCaption = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinu
 if (-not $osCaption) { $osCaption = "Windows NT $([System.Environment]::OSVersion.Version)" }
 
 Write-Host ""
-Write-Host "  IRNIX SHUT AI — Global GitHub Release Installer" -ForegroundColor Cyan
+Write-Host "  IRNIX SHUT AI - Global GitHub Release Installer" -ForegroundColor Cyan
 Write-Host "  OS: $osCaption | Architecture: $arch" -ForegroundColor Gray
 Write-Host "  Repository: https://github.com/$GitHubOwner/$GitHubRepo" -ForegroundColor Gray
 Write-Host ""
@@ -240,7 +240,7 @@ try {
   if ($segments -notcontains $BinDir) {
     $newUserPath = (($segments + $BinDir) -join ';')
     [Environment]::SetEnvironmentVariable('Path', $newUserPath, 'User')
-    Write-Step "Added $BinDir to User PATH."
+    Write-Step ('Added {0} to User PATH.' -f $BinDir)
   }
   if (($env:Path -split ";") -notcontains $BinDir) {
     $env:Path = $BinDir + ';' + $env:Path
@@ -281,7 +281,7 @@ try {
   }
 
   Write-Host ""
-  Write-Host "  IRNIX SHUT installed globally ($verOut · release $tagName)" -ForegroundColor Green
+  Write-Host "  IRNIX SHUT installed globally ($verOut - release $tagName)" -ForegroundColor Green
   Write-Host "  Global commands: 'irnix' (PowerShell) and 'agy' (CMD)" -ForegroundColor White
   Write-Host "  Next: Open PowerShell anywhere and run: irnix" -ForegroundColor Cyan
   Write-Host "        (Unregistered PCs activate once via CMD 'agy <SESSION-CODE>'; registered PCs launch directly.)" -ForegroundColor Gray
