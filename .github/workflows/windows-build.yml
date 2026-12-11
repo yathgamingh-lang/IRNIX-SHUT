@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Install root dependencies, typecheck, build & run tests
         shell: pwsh
@@ -33,6 +33,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           npm install
           if ($LASTEXITCODE -ne 0) { throw 'Root npm install failed' }
+          npm install --prefix cli
+          if ($LASTEXITCODE -ne 0) { throw 'CLI npm install failed' }
+          npm run build --prefix cli
+          if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
           npm run lint
           npm run build
           npx eslint .
