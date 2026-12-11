@@ -1,0 +1,65 @@
+{
+  "name": "irnix-shut-desktop",
+  "productName": "IRNIX SHUT AI",
+  "version": "2.0.0",
+  "description": "IRNIX SHUT AI — Futuristic personal AI operating assistant for Windows 10 & 11",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:win": "npm run build && npm run build:electron && electron-builder --win nsis portable --x64",
+    "build:portable": "npm run build && npm run build:electron && electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "@google/genai": "^2.29.1",
+    "better-sqlite3": "^11.8.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "electron": "^34.3.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.8.2",
+    "vite": "^8.3.0"
+  },
+  "build": {
+    "appId": "ai.irnixshut.desktop",
+    "productName": "IRNIX SHUT AI",
+    "copyright": "Copyright © 2026 IRNIX SHUT AI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "IRNIX-SHUT-Setup-x64.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IRNIX SHUT AI",
+      "uninstallDisplayName": "IRNIX SHUT AI"
+    },
+    "portable": {
+      "artifactName": "IRNIX-SHUT-Portable-x64.exe"
+    }
+  }
+}

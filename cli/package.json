@@ -1,0 +1,23 @@
+{
+  "name": "irnix-shut-cli",
+  "version": "1.0.0",
+  "description": "IRNIX SHUT Terminal CLI (irnix & agy) — Dual-terminal pairing, MCP bridge, static binary inspection, and AI assistant REPL",
+  "type": "module",
+  "bin": {
+    "irnix": "dist/irnix.js",
+    "agy": "dist/agy.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsx --test src/cli.test.ts",
+    "build:exe": "npm run build && node scripts/build-sea.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "esbuild": "^0.25.0",
+    "postject": "^1.0.0-alpha.6",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2"
+  }
+}

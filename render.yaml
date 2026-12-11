@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: irnix-shut
+    runtime: docker
+    plan: starter
+    region: oregon
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    numInstances: 1
+    disk:
+      name: irnix-shut-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: IRNIX_DATA_DIR
+        value: /var/data
+      - key: APP_URL
+        value: https://irnix-shut.onrender.com
+      - key: IRNIX_ACTIVATION_SECRET
+        generateValue: true
+      - key: IRNIX_ADMIN_TOKEN
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: IRNIX_ADMIN_EMAIL
+        value: yathgamingh@gmail.com

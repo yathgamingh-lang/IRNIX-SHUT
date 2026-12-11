@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --irnix-obsidian: #050607;
+    --irnix-surface: #0b0e12;
+    --irnix-graphite: #10141a;
+    --irnix-green: #22ff88;
+    --irnix-green-muted: #10b981;
+    --irnix-ruby: #e11d48;
+    --irnix-ruby-deep: #be123c;
+  }
+
+  .dark {
+    --irnix-bg: #050607;
+    --irnix-surface: #0b0e12;
+    --irnix-graphite: #10141a;
+    --irnix-border: rgba(255, 255, 255, 0.08);
+    --irnix-accent-border: rgba(34, 255, 136, 0.22);
+    --irnix-ruby-border: rgba(225, 29, 72, 0.28);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #050607;
+    color: #f4f4f5;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  code, pre, .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.irnix-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(34, 255, 136, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 255, 136, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.irnix-hairline {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.irnix-hairline-green {
+  border: 1px solid rgba(34, 255, 136, 0.22);
+}
+
+.irnix-hairline-ruby {
+  border: 1px solid rgba(225, 29, 72, 0.3);
+}
+
+.irnix-surface {
+  background-color: #0b0e12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.irnix-surface-graphite {
+  background-color: #10141a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

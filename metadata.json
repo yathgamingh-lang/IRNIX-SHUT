@@ -1,0 +1,6 @@
+{
+  "name": "IRNIX SHUT AI",
+  "description": "Next-generation personal AI operating assistant for Windows 10 & 11 featuring voice control, multi-agent routing, Office productivity, and local AI support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

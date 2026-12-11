@@ -1,0 +1,2 @@
+-keep class com.irnix.rivalri.** { *; }
+-dontwarn okhttp3.**

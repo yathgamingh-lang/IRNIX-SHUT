@@ -1,0 +1,246 @@
+import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, safeStorage, Tray, type IpcMainInvokeEvent } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { closeDesktopDb, getDesktopDb } from './database';
+import * as winCtrl from './windowsControl';
+
+let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let emergencyStop = false;
+
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+}
+
+const ALLOWED_PROVIDERS = new Set(['gemini', 'ollama', 'custom', 'openai', 'anthropic']);
+
+function getSecretsPath() {
+  return path.join(app.getPath('userData'), 'irnix-secrets.json');
+}
+
+function validateIpcSender(event: IpcMainInvokeEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error('Rejected IPC call: main window unavailable.');
+  }
+  const frame = event.senderFrame;
+  if (!frame || frame !== mainWindow.webContents.mainFrame) {
+    throw new Error('Rejected IPC call from unauthorized frame.');
+  }
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    const allowedOrigin = new URL(devUrl).origin;
+    if (new URL(frame.url).origin !== allowedOrigin) {
+      throw new Error('Rejected IPC call from unauthorized origin.');
+    }
+    return;
+  }
+  const expectedFileUrl = pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
+  if (!frame.url.startsWith(expectedFileUrl)) {
+    throw new Error('Rejected IPC call outside packaged app file.');
+  }
+}
+
+function registerSafeHandle<Args extends unknown[], R>(
+  channel: string,
+  handler: (event: IpcMainInvokeEvent, ...args: Args) => R | Promise<R>
+) {
+  ipcMain.handle(channel, (event, ...args) => {
+    validateIpcSender(event);
+    return handler(event, ...(args as Args));
+  });
+}
+
+function createWindow() {
+  const iconPng = path.join(__dirname, '../assets/icon.png');
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 700,
+    backgroundColor: '#050607',
+    title: 'IRNIX CAPITAL',
+    icon: fs.existsSync(iconPng) ? iconPng : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (e, targetUrl) => {
+    const devUrl = process.env.VITE_DEV_SERVER_URL;
+    if (devUrl && targetUrl.startsWith(new URL(devUrl).origin)) return;
+    if (!devUrl && targetUrl.startsWith(pathToFileURL(path.join(__dirname, '../dist/index.html')).href)) return;
+    e.preventDefault();
+  });
+
+  if (process.env.VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+  }
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+});
+
+app.whenReady().then(() => {
+  getDesktopDb();
+  createWindow();
+
+  globalShortcut.register('CommandOrControl+Space', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send('irnix:hotkey-activate');
+  });
+
+  registerSafeHandle('windows:getTelemetry', () => winCtrl.getSystemTelemetry());
+
+  registerSafeHandle('windows:openApp', (_e, appKey: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'LOW' as const, message: 'Emergency Stop is active.' };
+    if (typeof appKey !== 'string' || !appKey.trim()) {
+      return { ok: false, risk: 'LOW' as const, message: 'Invalid application key.' };
+    }
+    return winCtrl.openAllowlistedApp(appKey);
+  });
+
+  registerSafeHandle('windows:closeApp', (_e, appKey: unknown, confirmed: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'MEDIUM' as const, message: 'Emergency Stop is active.' };
+    if (typeof appKey !== 'string' || typeof confirmed !== 'boolean') {
+      return { ok: false, risk: 'MEDIUM' as const, message: 'Invalid close application request.' };
+    }
+    return winCtrl.closeAllowlistedApp(appKey, confirmed);
+  });
+
+  registerSafeHandle('windows:openUrl', (_e, url: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'LOW' as const, message: 'Emergency Stop is active.' };
+    if (typeof url !== 'string' || !url.trim()) {
+      return { ok: false, risk: 'LOW' as const, message: 'Invalid URL.' };
+    }
+    return winCtrl.openSafeUrl(url);
+  });
+
+  registerSafeHandle('windows:createFolder', (_e, name: unknown, baseDir: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'LOW' as const, message: 'Emergency Stop is active.' };
+    if (typeof name !== 'string' || (baseDir !== 'Desktop' && baseDir !== 'Documents')) {
+      return { ok: false, risk: 'LOW' as const, message: 'Invalid folder parameters.' };
+    }
+    return winCtrl.createUserFolder(name, baseDir);
+  });
+
+  registerSafeHandle('windows:searchDir', (_e, dir: unknown, query: unknown) => {
+    if ((dir !== 'Downloads' && dir !== 'Documents' && dir !== 'Desktop') || typeof query !== 'string') {
+      return { ok: false, risk: 'LOW' as const, message: 'Invalid directory search parameters.' };
+    }
+    return winCtrl.searchLocalDirectory(dir, query);
+  });
+
+  registerSafeHandle('windows:organizeDesktop', (_e, confirmed: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'MEDIUM' as const, message: 'Emergency Stop is active.' };
+    return winCtrl.organizeDesktop(confirmed === true);
+  });
+
+  registerSafeHandle('windows:adjustVolume', (_e, direction: unknown, confirmed: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'MEDIUM' as const, message: 'Emergency Stop is active.' };
+    if ((direction !== 'up' && direction !== 'down' && direction !== 'mute') || typeof confirmed !== 'boolean') {
+      return { ok: false, risk: 'MEDIUM' as const, message: 'Invalid volume command.' };
+    }
+    return winCtrl.adjustVolume(direction, confirmed);
+  });
+
+  registerSafeHandle('windows:lockPc', (_e, confirmed: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'MEDIUM' as const, message: 'Emergency Stop is active.' };
+    return winCtrl.lockWorkstation(confirmed === true);
+  });
+
+  registerSafeHandle('windows:powerAction', (_e, mode: unknown, confirmed: unknown) => {
+    if (emergencyStop) return { ok: false, risk: 'HIGH' as const, message: 'Emergency Stop is active.' };
+    if ((mode !== 'shutdown' && mode !== 'restart') || typeof confirmed !== 'boolean') {
+      return { ok: false, risk: 'HIGH' as const, message: 'Invalid power action.' };
+    }
+    return winCtrl.powerAction(mode, confirmed);
+  });
+
+  registerSafeHandle('windows:captureScreen', async (_e, confirmed: unknown) => {
+    if (confirmed !== true || emergencyStop) {
+      return { ok: false, message: 'Visible screen capture requires explicit user approval.' };
+    }
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1280, height: 720 } });
+    if (sources.length === 0) return { ok: false, message: 'No screen source available.' };
+    return { ok: true, dataUrl: sources[0].thumbnail.toDataURL(), name: sources[0].name };
+  });
+
+  registerSafeHandle('security:setEmergencyStop', (_e, active: unknown) => {
+    emergencyStop = Boolean(active);
+    return { emergencyStop };
+  });
+
+  registerSafeHandle('secrets:saveProviderKey', (_e, provider: unknown, rawKey: unknown) => {
+    if (typeof provider !== 'string' || !ALLOWED_PROVIDERS.has(provider) || typeof rawKey !== 'string' || !rawKey.trim()) {
+      return { ok: false, message: 'Invalid provider or empty API key.' };
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, message: 'Windows DPAPI encryption unavailable.' };
+    }
+    const encrypted = safeStorage.encryptString(rawKey.trim()).toString('base64');
+    const file = getSecretsPath();
+    const current: Record<string, string> = Object.create(null);
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+      for (const [k, v] of Object.entries(parsed)) {
+        if (ALLOWED_PROVIDERS.has(k) && typeof v === 'string') {
+          current[k] = v;
+        }
+      }
+    }
+    current[provider] = encrypted;
+    fs.writeFileSync(file, JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    return { ok: true };
+  });
+
+  registerSafeHandle('secrets:hasProviderKey', (_e, provider: unknown) => {
+    if (typeof provider !== 'string' || !ALLOWED_PROVIDERS.has(provider)) return false;
+    const file = getSecretsPath();
+    if (!fs.existsSync(file)) return false;
+    const current = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
+    return Object.prototype.hasOwnProperty.call(current, provider) && Boolean(current[provider]);
+  });
+
+  try {
+    const iconPath = path.join(__dirname, '../assets/icon.png');
+    if (fs.existsSync(iconPath)) {
+      tray = new Tray(iconPath);
+      tray.setToolTip('IRNIX SHUT AI');
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: 'Show IRNIX SHUT', click: () => mainWindow?.show() },
+          { label: 'Quit', click: () => app.quit() },
+        ])
+      );
+    }
+  } catch {
+    // Tray icon optional in headless build environments
+  }
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  closeDesktopDb();
+});

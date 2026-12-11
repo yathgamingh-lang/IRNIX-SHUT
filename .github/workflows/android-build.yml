@@ -1,0 +1,55 @@
+name: Build IRNIX RIVALRI Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/android-build.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Compile IRNIX RIVALRI Debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify APK Artifact & Generate SHA-256
+        run: |
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/IRNIX-RIVALRI-debug.apk
+          cd dist-apk && sha256sum IRNIX-RIVALRI-debug.apk > IRNIX-RIVALRI-debug.apk.sha256
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnix-rivalri-android-apk
+          path: |
+            android-app/dist-apk/IRNIX-RIVALRI-debug.apk
+            android-app/dist-apk/IRNIX-RIVALRI-debug.apk.sha256
