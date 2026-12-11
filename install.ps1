@@ -29,7 +29,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Write-Step([string]$Msg) { Write-Host "[IRNIX] $Msg" -ForegroundColor Green }
 function Write-Info([string]$Msg) { Write-Host "        $Msg" -ForegroundColor Gray }
@@ -95,7 +95,7 @@ if ($assets.Count -eq 0) {
   Fail-Irnix "GitHub Release '$tagName' has no downloadable assets yet. Ensure .github/workflows/windows-build.yml completed successfully."
 }
 
-Write-Step ("Found release {0} ({1} assets)." -f $tagName, $assets.Count)
+Write-Step ("Found release " + $tagName + " (" + [string]$assets.Count + " assets).")
 
 function Find-Asset([string]$Name) {
   return $assets | Where-Object { $_.name -eq $Name } | Select-Object -First 1
@@ -112,7 +112,7 @@ function Verify-ExeSignature([string]$ExePath) {
       Write-WarnMsg "Authenticode signature not present (unsigned CI release); integrity relies on SHA-256 checksum."
     }
     default {
-      Fail-Irnix ("Authenticode signature check FAILED ({0}: {1}). Aborting installation." -f $sig.Status, $sig.StatusMessage)
+      Fail-Irnix ("Authenticode signature check FAILED (" + [string]$sig.Status + ": " + [string]$sig.StatusMessage + "). Aborting installation.")
     }
   }
 }
@@ -238,7 +238,8 @@ try {
   $segments = @()
   if ($userPath) { $segments = ($userPath -split ";") | Where-Object { $_.Trim() -ne "" } }
   if ($segments -notcontains $BinDir) {
-    [Environment]::SetEnvironmentVariable("Path", (($segments + $BinDir) -join ";"), "User")
+    $newUserPath = (($segments + $BinDir) -join ';')
+    [Environment]::SetEnvironmentVariable('Path', $newUserPath, 'User')
     Write-Step "Added $BinDir to User PATH."
   }
   if (($env:Path -split ";") -notcontains $BinDir) {
