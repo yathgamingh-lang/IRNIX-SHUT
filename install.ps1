@@ -52,7 +52,7 @@ Set your GitHub username before running, or publish a GitHub Release with .githu
 "@
 }
 
-$arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$arch = if ([System.Environment]::Is64BitOperatingSystem) { 'X64' } else { 'X86' }
 $osCaption = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
 if (-not $osCaption) { $osCaption = "Windows NT $([System.Environment]::OSVersion.Version)" }
 
