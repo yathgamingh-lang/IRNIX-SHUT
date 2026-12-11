@@ -95,7 +95,7 @@ if ($assets.Count -eq 0) {
   Fail-Irnix "GitHub Release '$tagName' has no downloadable assets yet. Ensure .github/workflows/windows-build.yml completed successfully."
 }
 
-Write-Step "Found release $tagName ($($assets.Count) assets)."
+Write-Step ("Found release {0} ({1} assets)." -f $tagName, $assets.Count)
 
 function Find-Asset([string]$Name) {
   return $assets | Where-Object { $_.name -eq $Name } | Select-Object -First 1
@@ -112,7 +112,7 @@ function Verify-ExeSignature([string]$ExePath) {
       Write-WarnMsg "Authenticode signature not present (unsigned CI release); integrity relies on SHA-256 checksum."
     }
     default {
-      Fail-Irnix "Authenticode signature check FAILED ($($sig.Status): $($sig.StatusMessage)). Aborting installation."
+      Fail-Irnix ("Authenticode signature check FAILED ({0}: {1}). Aborting installation." -f $sig.Status, $sig.StatusMessage)
     }
   }
 }
@@ -178,7 +178,7 @@ try {
     Copy-Item -LiteralPath $irnixExeStage -Destination (Join-Path $BinDir "irnix.exe") -Force
     Copy-Item -LiteralPath $agyExeStage -Destination (Join-Path $BinDir "agy.exe") -Force
     Set-Content -LiteralPath (Join-Path $BinDir "agy.cmd") -Value "@echo off`r`n`"%~dp0agy.exe`" %*`r`n" -Encoding ASCII
-    Set-Content -LiteralPath (Join-Path $BinDir "irnix.ps1") -Value "& `"`$PSScriptRoot\irnix.exe`" @args`r`nexit `$LASTEXITCODE" -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $BinDir "irnix.ps1") -Value $irnixPsWrapper -Encoding UTF8
     Write-Step "Installed standalone Windows executables: irnix.exe and agy.exe (no Node.js dependency required)."
   } else {
     # Fallback to CLI ZIP bundle + verified portable Node.js runtime if release ships JS bundle
@@ -219,8 +219,10 @@ try {
     Set-Content -Path (Join-Path $BinDir "irnix.cmd") -Value "@echo off`r`n`"$nodeExe`" `"$irnixJs`" %*`r`n" -Encoding ASCII
     Set-Content -Path (Join-Path $BinDir "agy.cmd") -Value "@echo off`r`n`"$nodeExe`" `"$agyJs`" %*`r`n" -Encoding ASCII
     Set-Content -Path (Join-Path $BinDir "irnix.ps1") -Value "& `"$nodeExe`" `"$irnixJs`" @args`r`nexit `$LASTEXITCODE" -Encoding UTF8
-    Set-Content -Path (Join-Path $BinDir "agy.ps1") -Value "& `"$nodeExe`" `"$agyJs`" @args`r`nexit `$LASTEXITCODE" -Encoding UTF8
-  }
+    $irnixPsWrapper = ('& "{0}" "{1}" @args' -f $nodeExe, $irnixJs) + "`r`n" + 'exit $LASTEXITCODE'
+    $agyPsWrapper = ('& "{0}" "{1}" @args' -f $nodeExe, $agyJs) + "`r`n" + 'exit $LASTEXITCODE'
+    Set-Content -Path (Join-Path $BinDir "irnix.ps1") -Value $irnixPsWrapper -Encoding UTF8
+    Set-Content -Path (Join-Path $BinDir "agy.ps1") -Value $agyPsWrapper -Encoding UTF8
 
   if ($InstallDesktop) {
     $desktopSetup = Join-Path $tempDir "IRNIX-SHUT-Setup-x64.exe"
