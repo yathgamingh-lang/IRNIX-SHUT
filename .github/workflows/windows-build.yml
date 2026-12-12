@@ -48,7 +48,6 @@ jobs:
           $pkg.productName = 'IRNIX CAPITAL'
           $pkg.description = 'IRNIX CAPITAL — Windows desktop AI studio by IRNIX SHUT'
           $pkg.build.productName = 'IRNIX CAPITAL'
-          $pkg.build.win.icon = 'assets/icon.ico'
           $pkg.build.nsis.artifactName = 'IRNIX-CAPITAL-Setup-x64.exe'
           $pkg.build.nsis.shortcutName = 'IRNIX CAPITAL'
           $pkg.build.nsis.uninstallDisplayName = 'IRNIX CAPITAL'
