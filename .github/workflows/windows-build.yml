@@ -161,8 +161,7 @@ jobs:
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
           if ($signtool) {
             & $signtool.FullName sign /f $certPath /p $env:CSC_KEY_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
-              "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe" `
-              "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe" `
+              "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe" `              "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe" `
               "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"
           }
           Remove-Item $certPath -Force -ErrorAction SilentlyContinue
@@ -193,9 +192,15 @@ jobs:
           $srcStage = Join-Path $env:RUNNER_TEMP "irnix-src-stage"
           if (Test-Path $srcStage) { Remove-Item $srcStage -Recurse -Force }
           New-Item -ItemType Directory -Force -Path $srcStage | Out-Null
+          # Robocopy uses exit codes 0-7 for successful copies; do not let
+          # PowerShell treat those normal non-zero success codes as terminating errors.
+          $PSNativeCommandUseErrorActionPreference = $false
           robocopy "desktop-app" (Join-Path $srcStage "desktop-app") /E /XD node_modules dist dist-electron release .git /XF *.db* *.log .env .env.local | Out-Null
+          $desktopCopyCode = $LASTEXITCODE
+          if ($desktopCopyCode -ge 8) { throw "Desktop source staging failed with robocopy code $desktopCopyCode" }
           robocopy "cli" (Join-Path $srcStage "cli") /E /XD node_modules dist release .git /XF *.db* *.log .env .env.local | Out-Null
-          if ($LASTEXITCODE -ge 8) { throw "robocopy staging failed with code $LASTEXITCODE" }
+          $cliCopyCode = $LASTEXITCODE
+          if ($cliCopyCode -ge 8) { throw "CLI source staging failed with robocopy code $cliCopyCode" }
           Copy-Item ".github" (Join-Path $srcStage ".github") -Recurse -Force
           Copy-Item "install.ps1" (Join-Path $srcStage "install.ps1") -Force
           Copy-Item "GITHUB_SETUP.md" (Join-Path $srcStage "GITHUB_SETUP.md") -Force
