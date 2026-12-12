@@ -17,6 +17,27 @@ permissions:
   contents: write
 
 jobs:
+  server-security-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract clean source and run platform-neutral security tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/irnix-clean-source"
+          unzip -q IRNIX-SHUT-clean-source.zip -d "$RUNNER_TEMP/irnix-clean-source"
+          cp -a "$RUNNER_TEMP/irnix-clean-source/." .
+          npm install
+          npx tsx --test src/server/securityAndWorkflow.test.ts
+
   build-windows:
     runs-on: windows-latest
 
@@ -81,7 +102,7 @@ jobs:
           npm run lint
           npm run build
           npx eslint .
-          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
+          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
 
       - name: Build IRNIX SHUT Windows Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
