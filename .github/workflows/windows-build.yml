@@ -87,8 +87,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
 
           $requiredExes = @(
-            @{ src = "desktop-app\release\IRNIX-SHUT-Setup-x64.exe"; name = "IRNIX-SHUT-Setup-x64.exe" },
-            @{ src = "desktop-app\release\IRNIX-SHUT-Portable-x64.exe"; name = "IRNIX-SHUT-Portable-x64.exe" },
+            @{ src = "desktop-app\release\IRNIX-CAPITAL-Setup-x64.exe"; name = "IRNIX-CAPITAL-Setup-x64.exe" },
+            @{ src = "desktop-app\release\IRNIX-CAPITAL-Portable-x64.exe"; name = "IRNIX-CAPITAL-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe"; name = "IRNIX-SHUT-CLI-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe"; name = "IRNIX-SHUT-AGY-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"; name = "IRNIX-SHUT-CLI-Setup-x64.exe" }
