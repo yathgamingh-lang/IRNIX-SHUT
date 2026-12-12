@@ -55,8 +55,7 @@
             "x64"
           ]
         }
-      ],
-      "icon": "assets/icon.ico"
+      ]
     },
     "nsis": {
       "artifactName": "IRNIX-CAPITAL-Setup-x64.exe",
