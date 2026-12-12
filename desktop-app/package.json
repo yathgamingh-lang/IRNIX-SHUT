@@ -1,8 +1,8 @@
 {
   "name": "irnix-shut-desktop",
-  "productName": "IRNIX SHUT AI",
+  "productName": "IRNIX CAPITAL",
   "version": "2.0.0",
-  "description": "IRNIX SHUT AI — Futuristic personal AI operating assistant for Windows 10 & 11",
+  "description": "IRNIX CAPITAL — Windows desktop AI studio by IRNIX SHUT",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -31,7 +31,7 @@
   },
   "build": {
     "appId": "ai.irnixshut.desktop",
-    "productName": "IRNIX SHUT AI",
+    "productName": "IRNIX CAPITAL",
     "copyright": "Copyright © 2026 IRNIX SHUT AI",
     "directories": {
       "output": "release"
@@ -43,23 +43,33 @@
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "assets/icon.ico"
     },
     "nsis": {
-      "artifactName": "IRNIX-SHUT-Setup-x64.exe",
+      "artifactName": "IRNIX-CAPITAL-Setup-x64.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "IRNIX SHUT AI",
-      "uninstallDisplayName": "IRNIX SHUT AI"
+      "shortcutName": "IRNIX CAPITAL",
+      "uninstallDisplayName": "IRNIX CAPITAL"
     },
     "portable": {
-      "artifactName": "IRNIX-SHUT-Portable-x64.exe"
+      "artifactName": "IRNIX-CAPITAL-Portable-x64.exe"
     }
   }
 }
