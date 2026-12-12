@@ -24,6 +24,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract uploaded clean source and apply CAPITAL build settings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'IRNIX-SHUT-clean-source.zip'
+          if (-not (Test-Path $archive)) { throw 'IRNIX-SHUT-clean-source.zip is missing from the repository root.' }
+          $sourceDir = Join-Path $env:RUNNER_TEMP 'irnix-clean-source'
+          if (Test-Path $sourceDir) { Remove-Item $sourceDir -Recurse -Force }
+          Expand-Archive -Path $archive -DestinationPath $sourceDir -Force
+          Get-ChildItem $sourceDir -Force | Where-Object { $_.Name -ne '.github' } | ForEach-Object {
+            Copy-Item $_.FullName -Destination $env:GITHUB_WORKSPACE -Recurse -Force
+          }
+          Get-ChildItem $env:GITHUB_WORKSPACE -Directory -Recurse -Filter node_modules -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Remove-Item -Recurse -Force
+          foreach ($path in @('desktop-app\dist','desktop-app\dist-electron','desktop-app\release','dist')) {
+            if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+          }
+          $ts = Get-Content 'desktop-app\tsconfig.electron.json' -Raw
+          $ts = $ts.Replace('"module": "CommonJS"', '"module": "Node16"').Replace('"moduleResolution": "node"', '"moduleResolution": "Node16"')
+          Set-Content 'desktop-app\tsconfig.electron.json' $ts -Encoding UTF8
+          $pkg = Get-Content 'desktop-app\package.json' -Raw | ConvertFrom-Json -AsHashtable
+          $pkg.productName = 'IRNIX CAPITAL'
+          $pkg.description = 'IRNIX CAPITAL — Windows desktop AI studio by IRNIX SHUT'
+          $pkg.build.productName = 'IRNIX CAPITAL'
+          $pkg.build.win.icon = 'assets/icon.ico'
+          $pkg.build.nsis.artifactName = 'IRNIX-CAPITAL-Setup-x64.exe'
+          $pkg.build.nsis.shortcutName = 'IRNIX CAPITAL'
+          $pkg.build.nsis.uninstallDisplayName = 'IRNIX CAPITAL'
+          $pkg.build.portable.artifactName = 'IRNIX-CAPITAL-Portable-x64.exe'
+          $pkg | ConvertTo-Json -Depth 50 | Set-Content 'desktop-app\package.json' -Encoding UTF8
+          $main = Get-Content 'desktop-app\electron\main.ts' -Raw
+          $main = $main -replace "mainWindow\.loadFile\(path\.join\(__dirname, '../dist/index\.html'\)\);", "mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), { query: { studio: '1' } });"
+          if ($main -notmatch "query: \{ studio: '1' \}") { throw 'Could not set CAPITAL to launch Studio by default.' }
+          Set-Content 'desktop-app\electron\main.ts' $main -Encoding UTF8
+
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
