@@ -57,6 +57,11 @@ jobs:
           $main = $main -replace "mainWindow\.loadFile\(path\.join\(__dirname, '../dist/index\.html'\)\);", "mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), { query: { studio: '1' } });"
           if ($main -notmatch "query: \{ studio: '1' \}") { throw 'Could not set CAPITAL to launch Studio by default.' }
           Set-Content 'desktop-app\electron\main.ts' $main -Encoding UTF8
+          # Align the extracted ZIP's esbuild version with Vite 8's peer requirement.
+          $rootPkg = Get-Content 'package.json' -Raw | ConvertFrom-Json -AsHashtable
+          if (-not $rootPkg.devDependencies) { $rootPkg.devDependencies = @{} }
+          $rootPkg.devDependencies.esbuild = '^0.28.2'
+          $rootPkg | ConvertTo-Json -Depth 50 | Set-Content 'package.json' -Encoding UTF8
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
