@@ -78,8 +78,9 @@ jobs:
           $pkg.build.portable.artifactName = 'IRNIX-CAPITAL-Portable-x64.exe'
           $pkg | ConvertTo-Json -Depth 50 | Set-Content 'desktop-app\package.json' -Encoding UTF8
 
-          # Rebuild the uploaded icon as a valid 256x256 PNG-backed Windows ICO.
-          # The original assets/icon.ico is malformed and makes electron-builder abort.
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; namespace IRNIX { public static class NativeMethods { [DllImport("user32.dll", SetLastError=true)] public static extern bool DestroyIcon(IntPtr hIcon); } }'
+          # Rebuild the malformed uploaded icon as a native Windows ICO.
+          # Icon.FromHandle writes a classic DIB-backed ICO accepted by NSIS.
           Add-Type -AssemblyName System.Drawing
           $iconPath = Join-Path $env:GITHUB_WORKSPACE 'desktop-app\assets\icon.ico'
           $iconDir = Split-Path $iconPath -Parent
@@ -95,16 +96,10 @@ jobs:
           $graphics.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(10, 16, 32))), 42, 42, 172, 172)
           $graphics.DrawString('I', $font, $white, 92, 40)
           $graphics.FillRectangle($accent, 70, 202, 116, 12)
-          $pngStream = New-Object System.IO.MemoryStream
-          $bitmap.Save($pngStream, [System.Drawing.Imaging.ImageFormat]::Png)
-          $pngBytes = $pngStream.ToArray()
-          $icoStream = New-Object System.IO.MemoryStream
-          $writer = New-Object System.IO.BinaryWriter($icoStream)
-          $writer.Write([UInt16]0); $writer.Write([UInt16]1); $writer.Write([UInt16]1)
-          $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([UInt16]1); $writer.Write([UInt16]32)
-          $writer.Write([UInt32]$pngBytes.Length); $writer.Write([UInt32]22); $writer.Write($pngBytes); $writer.Flush()
-          [System.IO.File]::WriteAllBytes($iconPath, $icoStream.ToArray())
-          $writer.Dispose(); $icoStream.Dispose(); $pngStream.Dispose()
+          $hIcon = $bitmap.GetHicon()
+          $nativeIcon = [System.Drawing.Icon]::FromHandle($hIcon)
+          $iconStream = [System.IO.File]::Create($iconPath)
+          try { $nativeIcon.Save($iconStream) } finally { $iconStream.Dispose(); $nativeIcon.Dispose(); [void][IRNIX.NativeMethods]::DestroyIcon($hIcon) }
           $font.Dispose(); $white.Dispose(); $accent.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
           if ((Get-Item $iconPath).Length -lt 100) { throw 'Generated CAPITAL Windows icon is unexpectedly small.' }
           $main = Get-Content 'desktop-app\electron\main.ts' -Raw
