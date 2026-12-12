@@ -24,6 +24,18 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Extract latest RIVALRI source from uploaded ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="../IRNIX-SHUT-clean-source.zip"
+          test -s "$ARCHIVE"
+          SOURCE_DIR="$RUNNER_TEMP/irnix-clean-source"
+          mkdir -p "$SOURCE_DIR"
+          unzip -oq "$ARCHIVE" -d "$SOURCE_DIR"
+          test -d "$SOURCE_DIR/android-app"
+          cp -a "$SOURCE_DIR/android-app/." .
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
