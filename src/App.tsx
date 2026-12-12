@@ -4,6 +4,7 @@ import type { AppSettings } from './core/types';
 import { CliAuthScreen } from './components/CliAuthScreen';
 import { StudioApp, type StudioTab } from './components/StudioApp';
 import { WebsitePortal, type WebsitePage } from './components/WebsitePortal';
+import { AuthGateScreen } from './components/AuthGateScreen';
 
 export default function App() {
   const [mode, setMode] = useState<'website' | 'studio' | 'cli-auth'>(() => {
@@ -75,13 +76,15 @@ export default function App() {
 
   if (mode === 'studio') {
     return (
-      <StudioApp
-        initialTab={studioTab}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        onResetSettings={handleResetSettings}
-        onReturnWebsite={() => setMode('website')}
-      />
+      <AuthGateScreen>
+        <StudioApp
+          initialTab={studioTab}
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          onResetSettings={handleResetSettings}
+          onReturnWebsite={() => setMode('website')}
+        />
+      </AuthGateScreen>
     );
   }
 

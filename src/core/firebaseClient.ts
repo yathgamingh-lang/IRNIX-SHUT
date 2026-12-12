@@ -1,10 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   deleteUser,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   reauthenticateWithPopup,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type User,
@@ -99,6 +102,30 @@ export async function testFirestoreConnection(): Promise<boolean> {
 
 export function subscribeFirebaseAuth(cb: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth, cb);
+}
+
+export async function registerWithEmailPassword(email: string, password: string): Promise<User> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || password.length < 8) {
+    throw new Error('Enter a valid email and a password with at least 8 characters.');
+  }
+  const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+  await syncUserProfile(credential.user);
+  return credential.user;
+}
+
+export async function signInWithEmailPassword(email: string, password: string): Promise<User> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !password) throw new Error('Enter your email and password.');
+  const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+  await syncUserProfile(credential.user);
+  return credential.user;
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) throw new Error('Enter your account email first.');
+  await sendPasswordResetEmail(auth, normalizedEmail);
 }
 
 export async function signInWithGoogle(defaultModel = 'gemini-4-hydrogen'): Promise<User> {
