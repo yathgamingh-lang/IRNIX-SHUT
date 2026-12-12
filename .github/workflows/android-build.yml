@@ -10,6 +10,7 @@ on:
     branches: [ main ]
     paths:
       - 'android-app/**'
+      - '.github/workflows/android-build.yml'
   workflow_dispatch:
 
 jobs:
@@ -47,6 +48,7 @@ jobs:
       - name: Verify APK Artifact & Generate SHA-256
         run: |
           mkdir -p dist-apk
+          test -s app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk dist-apk/IRNIX-RIVALRI-debug.apk
           cd dist-apk && sha256sum IRNIX-RIVALRI-debug.apk > IRNIX-RIVALRI-debug.apk.sha256
 
