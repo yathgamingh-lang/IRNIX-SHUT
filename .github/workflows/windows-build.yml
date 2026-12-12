@@ -35,8 +35,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/irnix-clean-source"
           unzip -q IRNIX-SHUT-clean-source.zip -d "$RUNNER_TEMP/irnix-clean-source"
           cp -a "$RUNNER_TEMP/irnix-clean-source/." .
+          # Match Vite 8's supported esbuild peer range before dependency resolution.
+          node -e "const fs=require('fs'); const p=require('./package.json'); p.devDependencies ??= {}; p.devDependencies.esbuild='^0.28.2'; fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n')"
           npm install
-          npx tsx --test src/server/securityAndWorkflow.test.ts
+          npm install --prefix cli
+          npx tsx --test src/server/securityAndWorkflow.test.ts cli/src/cli.test.ts
 
   build-windows:
     runs-on: windows-latest
@@ -102,7 +105,7 @@ jobs:
           npm run lint
           npm run build
           npx eslint .
-          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
+          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/activationAndE2E.test.ts
 
       - name: Build IRNIX SHUT Windows Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
@@ -117,7 +120,6 @@ jobs:
         working-directory: cli
         run: |
           npm install
-          npm test
           npm run build:exe
           choco install nsis -y
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer\irnix-cli.nsi
