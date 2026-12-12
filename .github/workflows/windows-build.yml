@@ -166,73 +166,52 @@ jobs:
           }
           Remove-Item $certPath -Force -ErrorAction SilentlyContinue
 
-      - name: Collect Release Assets, Verify Outputs, Manifest & SHA-256 Checksums
+      - name: Collect CAPITAL Release Assets, Verify Outputs & SHA-256 Checksums
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'dist-release'
+          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 
           $requiredExes = @(
             @{ src = "desktop-app\release\IRNIX-CAPITAL-Setup-x64.exe"; name = "IRNIX-CAPITAL-Setup-x64.exe" },
-            @{ src = "desktop-app\release\IRNIX-CAPITAL-Portable-x64.exe"; name = "IRNIX-CAPITAL-Portable-x64.exe" },
-            @{ src = "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe"; name = "IRNIX-SHUT-CLI-Portable-x64.exe" },
-            @{ src = "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe"; name = "IRNIX-SHUT-AGY-Portable-x64.exe" },
-            @{ src = "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"; name = "IRNIX-SHUT-CLI-Setup-x64.exe" }
+            @{ src = "desktop-app\release\IRNIX-CAPITAL-Portable-x64.exe"; name = "IRNIX-CAPITAL-Portable-x64.exe" }
           )
+
           foreach ($item in $requiredExes) {
-            if (-not (Test-Path $item.src) -or (Get-Item $item.src).Length -le 0) {
-              throw "Required release binary missing or empty: $($item.src)"
+            if (-not (Test-Path $item.src -PathType Leaf)) {
+              throw "CAPITAL output is missing: $($item.src)"
             }
-            Copy-Item $item.src (Join-Path "dist-release" $item.name) -Force
+            $source = Get-Item $item.src
+            if ($source.Length -le 0) {
+              throw "CAPITAL output is empty: $($item.src)"
+            }
+            Copy-Item -LiteralPath $source.FullName -Destination (Join-Path $releaseDir $item.name) -Force
           }
 
-          Compress-Archive -Path cli\dist, cli\package.json -DestinationPath "dist-release\IRNIX-SHUT-CLI-Bundle-1.0.0.zip" -Force
-
-          # Stage clean source tree without node_modules/dist/release/.env
-          $srcStage = Join-Path $env:RUNNER_TEMP "irnix-src-stage"
-          if (Test-Path $srcStage) { Remove-Item $srcStage -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path $srcStage | Out-Null
-          # Robocopy uses exit codes 0-7 for successful copies; do not let
-          # PowerShell treat those normal non-zero success codes as terminating errors.
-          $PSNativeCommandUseErrorActionPreference = $false
-          robocopy "desktop-app" (Join-Path $srcStage "desktop-app") /E /XD node_modules dist dist-electron release .git /XF *.db* *.log .env .env.local | Out-Null
-          $desktopCopyCode = $LASTEXITCODE
-          if ($desktopCopyCode -ge 8) { throw "Desktop source staging failed with robocopy code $desktopCopyCode" }
-          robocopy "cli" (Join-Path $srcStage "cli") /E /XD node_modules dist release .git /XF *.db* *.log .env .env.local | Out-Null
-          $cliCopyCode = $LASTEXITCODE
-          if ($cliCopyCode -ge 8) { throw "CLI source staging failed with robocopy code $cliCopyCode" }
-          Copy-Item ".github" (Join-Path $srcStage ".github") -Recurse -Force
-          Copy-Item "install.ps1" (Join-Path $srcStage "install.ps1") -Force
-          Copy-Item "GITHUB_SETUP.md" (Join-Path $srcStage "GITHUB_SETUP.md") -Force
-          Compress-Archive -Path (Join-Path $srcStage "*") -DestinationPath "dist-release\IRNIX-SHUT-Source.zip" -Force
-
-          # Stamp install.ps1 release asset with this GitHub repository owner & name
-          $owner = "${{ github.repository_owner }}"
-          $repo = "${{ github.event.repository.name }}"
-          (Get-Content "install.ps1" -Raw).Replace("'yathgamingh-lang'", "'$owner'").Replace("__IRNIX_GITHUB_OWNER__", $owner).Replace("= 'IRNIX-SHUT'", "= '$repo'") |
-            Set-Content -Path "dist-release\install.ps1" -Encoding UTF8
-
-          $sums = @()
           $manifestFiles = @()
-          foreach ($f in Get-ChildItem "dist-release" -File | Sort-Object Name) {
-            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($f.Name)" | Set-Content -Path "$($f.FullName).sha256" -Encoding ASCII
-            $sums += "$hash  $($f.Name)"
+          $sumLines = @()
+          foreach ($file in @(Get-ChildItem -LiteralPath $releaseDir -File | Sort-Object Name)) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sumLines += "$hash  $($file.Name)"
             $manifestFiles += @{
-              name = $f.Name
-              sizeBytes = $f.Length
+              name = $file.Name
+              sizeBytes = $file.Length
               sha256 = $hash
             }
           }
-          $sums | Set-Content -Path "dist-release\SHA256SUMS.txt" -Encoding ASCII
 
+          $sumLines | Set-Content -LiteralPath (Join-Path $releaseDir 'SHA256SUMS.txt') -Encoding ASCII
           @{
-            product = "IRNIX SHUT AI"
+            product = "IRNIX CAPITAL"
             repository = "${{ github.repository }}"
-            tag = "${{ github.ref_name }}"
-            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+            ref = "${{ github.ref }}"
+            commit = "${{ github.sha }}"
+            generatedAt = (Get-Date).ToUniversalTime().ToString("o")
             artifacts = $manifestFiles
-          } | ConvertTo-Json -Depth 4 | Set-Content -Path "dist-release\manifest.json" -Encoding UTF8
+          } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $releaseDir 'manifest.json') -Encoding UTF8
+
+          Get-ChildItem -LiteralPath $releaseDir -File | Select-Object Name, Length | Format-Table -AutoSize
 
       - name: Upload Windows Build Artifacts
         uses: actions/upload-artifact@v4
@@ -240,22 +219,15 @@ jobs:
           name: irnix-shut-windows-x64
           path: dist-release/*
 
-      - name: Publish Versioned GitHub Release
+      - name: Publish Versioned IRNIX CAPITAL GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          name: "IRNIX SHUT ${{ github.event.inputs.release_tag || github.ref_name }}"
+          name: "IRNIX CAPITAL ${{ github.event.inputs.release_tag || github.ref_name }}"
           generate_release_notes: true
           files: |
-            dist-release/install.ps1
             dist-release/IRNIX-CAPITAL-Setup-x64.exe
             dist-release/IRNIX-CAPITAL-Portable-x64.exe
-            dist-release/IRNIX-SHUT-CLI-Setup-x64.exe
-            dist-release/IRNIX-SHUT-CLI-Portable-x64.exe
-            dist-release/IRNIX-SHUT-AGY-Portable-x64.exe
-            dist-release/IRNIX-SHUT-CLI-Bundle-1.0.0.zip
-            dist-release/IRNIX-SHUT-Source.zip
             dist-release/SHA256SUMS.txt
             dist-release/manifest.json
-            dist-release/*.sha256
