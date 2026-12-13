@@ -2,25 +2,17 @@ services:
   - type: web
     name: IRNIX-SHUT
     runtime: docker
-    plan: starter
+    plan: free
     region: virginia
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     numInstances: 1
-    disk:
-      name: irnix-shut-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "3000"
-      - key: IRNIX_DATA_DIR
-        value: /var/data
-      - key: IRNIX_REQUIRE_PERSISTENT_DATA
-        value: "true"
       - key: APP_URL
         value: https://irnix-shut.onrender.com
       - key: IRNIX_ACTIVATION_SECRET
