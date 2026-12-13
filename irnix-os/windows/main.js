@@ -118,9 +118,14 @@ function launchDetectedIntegration(key) {
   if (!integration.installed || !integration.executable) {
     throw new Error("The selected application was not found in standard installation paths.");
   }
-  execFile(integration.executable, [], { windowsHide: false }, error => {
+  const child = execFile(integration.executable, [], {
+    windowsHide: false,
+    detached: true,
+    stdio: "ignore"
+  }, error => {
     if (error) console.error("IRNIX integration launch failed:", error.message);
   });
+  child.unref();
   return { ok: true, application: key };
 }
 
