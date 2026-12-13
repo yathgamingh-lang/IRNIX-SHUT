@@ -3,7 +3,7 @@ services:
     name: irnix-shut
     runtime: docker
     plan: starter
-    region: oregon
+    region: virginia
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
