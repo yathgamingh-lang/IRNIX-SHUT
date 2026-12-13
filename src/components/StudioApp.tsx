@@ -64,6 +64,7 @@ import {
 } from './studio/GovernanceViews';
 import { LiveIntelMediaView, McpManagerView } from './studio/IntelAndMcpViews';
 import { OverviewStage } from './studio/OverviewStage';
+import { OsCouponManagementView } from './studio/OsCouponManagementView';
 import {
   DistributionSettingsView,
   SmartCallControlView,
@@ -86,6 +87,7 @@ export type StudioTab =
   | 'plugins'
   | 'offline'
   | 'distribution'
+  | 'os-coupons'
   | 'settings';
 
 interface StudioAppProps {
@@ -94,6 +96,8 @@ interface StudioAppProps {
   onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void>;
   onResetSettings: () => Promise<void>;
   onReturnWebsite: () => void;
+  desktopStatusBar?: React.ReactNode;
+  returnLabel?: string;
 }
 
 interface SpeechRecognitionInstance {
@@ -113,6 +117,8 @@ export const StudioApp: React.FC<StudioAppProps> = ({
   onUpdateSettings,
   onResetSettings,
   onReturnWebsite,
+  desktopStatusBar,
+  returnLabel = 'Official Website',
 }) => {
   const [activeTab, setActiveTab] = useState<StudioTab>(initialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -466,13 +472,16 @@ export const StudioApp: React.FC<StudioAppProps> = ({
     { id: 'plugins', label: 'Plugins', icon: Puzzle },
     { id: 'offline', label: 'Offline AI', icon: WifiOff },
     { id: 'distribution', label: 'App Distribution', icon: PackageCheck },
+    { id: 'os-coupons', label: 'IRNIX OS Coupons', icon: PackageCheck },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   const getFirebaseIdToken = async () => (firebaseUser ? firebaseUser.getIdToken() : null);
 
   return (
-    <div className="flex min-h-screen bg-[#050607] text-zinc-100">
+    <div className="flex min-h-screen flex-col bg-[#050607] text-zinc-100">
+      {desktopStatusBar}
+      <div className="flex min-h-0 flex-1 bg-[#050607] text-zinc-100">
       {/* Left Navigation Sidebar */}
       <aside
         className={`${
@@ -550,7 +559,7 @@ export const StudioApp: React.FC<StudioAppProps> = ({
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#0b0e12] px-3 py-2 text-xs font-medium text-zinc-300 hover:border-[#22ff88]/40 hover:text-[#22ff88]"
           >
             <Home className="h-3.5 w-3.5" />
-            <span>Official Website</span>
+            <span>{returnLabel}</span>
           </button>
         </div>
       </aside>
@@ -657,6 +666,10 @@ export const StudioApp: React.FC<StudioAppProps> = ({
 
           {activeTab === 'distribution' && (
             <DistributionSettingsView getFirebaseIdToken={getFirebaseIdToken} />
+          )}
+
+          {activeTab === 'os-coupons' && (
+            <OsCouponManagementView getFirebaseIdToken={getFirebaseIdToken} />
           )}
 
           {activeTab === 'agents' && (
@@ -843,6 +856,7 @@ export const StudioApp: React.FC<StudioAppProps> = ({
             />
           )}
         </main>
+      </div>
       </div>
     </div>
   );

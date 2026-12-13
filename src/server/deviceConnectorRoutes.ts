@@ -1,21 +1,12 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
-import firebasePublicCfg from '../../firebase-applet-config.json' with { type: 'json' };
+import { isLoopbackRequest, verifyFirebaseIdToken } from './firebaseAuth.ts';
 import type { AndroidPermissionsState, CallAutomationRule, ConnectorPlatform } from '../core/types.ts';
 import defaultDeviceConnectorService, {
   interpretMobileCommand,
   type createDeviceConnectorService,
 } from './deviceConnector.ts';
 import type { createDeviceConnectorHub } from './deviceConnectorWs.ts';
-
-function isLoopbackIp(ipRaw: string): boolean {
-  const ip = ipRaw.replace(/^::ffff:/, '').trim();
-  return ip === '127.0.0.1' || ip === '::1' || ip === 'localhost';
-}
-
-function getClientIp(req: Request): string {
-  return (req.ip || req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
-}
 
 function timingSafeEqualsText(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -36,39 +27,13 @@ export interface ConnectorRouteDeps {
   verifyFirebaseToken?: (token: string) => Promise<{ uid: string; email?: string; emailVerified?: boolean } | null>;
 }
 
-async function defaultVerifyFirebaseToken(
-  token: string
-): Promise<{ uid: string; email?: string; emailVerified?: boolean } | null> {
-  if (!token || token.length < 40 || !firebasePublicCfg.apiKey) return null;
-  try {
-    const resp = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebasePublicCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: token }),
-        signal: AbortSignal.timeout(8000),
-      }
-    );
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
-    };
-    const u = json.users?.[0];
-    if (!u?.localId) return null;
-    return { uid: u.localId, email: u.email, emailVerified: Boolean(u.emailVerified) };
-  } catch {
-    return null;
-  }
-}
-
 export function registerDeviceConnectorRoutes(
   app: Express,
   service: ReturnType<typeof createDeviceConnectorService> = defaultDeviceConnectorService,
   hub: ReturnType<typeof createDeviceConnectorHub>,
   deps: ConnectorRouteDeps = {}
 ): void {
-  const verifyFb = deps.verifyFirebaseToken || defaultVerifyFirebaseToken;
+  const verifyFb = deps.verifyFirebaseToken || verifyFirebaseIdToken;
 
   async function resolveConnectorUser(req: Request): Promise<ConnectorAuthUser | null> {
     const authHeader = String(req.headers.authorization || '');
@@ -101,8 +66,7 @@ export function registerDeviceConnectorRoutes(
     }
 
     // Loopback Local Studio fallback when running directly in local dev
-    const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
-    if (isLoopbackIp(getClientIp(req)) && (hostHeader === 'localhost' || hostHeader === '127.0.0.1')) {
+    if (isLoopbackRequest(req)) {
       const studioUid = String(req.headers['x-irnix-studio-uid'] || '').trim() || 'local-studio-owner';
       const studioEmail = String(req.headers['x-irnix-studio-email'] || '').trim() || null;
       return {
@@ -130,8 +94,7 @@ export function registerDeviceConnectorRoutes(
         return { ok: true, email: fb.email };
       }
     }
-    const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
-    if (isLoopbackIp(getClientIp(req)) && (hostHeader === 'localhost' || hostHeader === '127.0.0.1')) {
+    if (isLoopbackRequest(req)) {
       return { ok: true, email: 'local-studio-admin' };
     }
     return { ok: false };

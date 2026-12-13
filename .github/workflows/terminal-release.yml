@@ -1,6 +1,18 @@
 name: Build & Publish IRNIX Terminal
 
 on:
+  pull_request:
+    paths:
+      - "cli/**"
+      - ".github/workflows/terminal-release.yml"
+      - "install.ps1"
+      - "README.md"
+      - "src/**"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "index.html"
+      - "irnix-os/windows/**"
   push:
     branches: [main]
     paths:
@@ -8,13 +20,87 @@ on:
       - ".github/workflows/terminal-release.yml"
       - "install.ps1"
       - "README.md"
+      - "irnix-os/windows/**"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: npm
+          cache-dependency-path: cli/package-lock.json
+
+      - name: Install, test and compile CLI (no release publishing on PR)
+        working-directory: cli
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'CLI npm ci failed' }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
+
+  web_validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Install website dependencies and build
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          npm ci --prefix cli
+          npm run build --prefix cli
+          npm run lint
+          node --experimental-strip-types --test src/server/osCoupons.test.ts
+
+  os_windows_validate:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: irnix-os/windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Install IRNIX OS dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build unsigned development installer
+        run: npm run dist
+      - name: Upload development installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRNIX-OS-Windows-Genesis-Development
+          path: irnix-os/windows/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
   terminal:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - name: Checkout

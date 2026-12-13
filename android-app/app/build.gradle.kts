@@ -8,12 +8,27 @@ android {
     namespace = "com.irnix.rivalri"
     compileSdk = 35
 
+    val firebaseConfigFile = listOf(
+        rootProject.file("../firebase-applet-config.json"),
+        rootProject.file("firebase-applet-config.json"),
+    ).firstOrNull { it.exists() }
+    val firebaseConfigText = firebaseConfigFile?.readText().orEmpty()
+    val firebaseApiKey = Regex("\\\"apiKey\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"")
+        .find(firebaseConfigText)?.groupValues?.getOrNull(1)
+        ?: (System.getenv("FIREBASE_API_KEY") ?: "")
+    val firebaseProjectId = Regex("\\\"projectId\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"")
+        .find(firebaseConfigText)?.groupValues?.getOrNull(1)
+        ?: (System.getenv("FIREBASE_PROJECT_ID") ?: "")
+
     defaultConfig {
         applicationId = "com.irnix.rivalri"
         minSdk = 29
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+
+                buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+                buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
 
         vectorDrawables {
             useSupportLibrary = true

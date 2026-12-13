@@ -1,0 +1,333 @@
+import crypto from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Express, Request, Response } from 'express';
+import firebasePublicCfg from '../../firebase-applet-config.json' with { type: 'json' };
+
+type CouponFailure = 'invalid' | 'expired' | 'revoked' | 'already_used' | 'account_already_redeemed';
+
+export interface CouponRedemption {
+  id: string;
+  couponId: string;
+  uid: string;
+  email: string;
+  redeemedAt: string;
+}
+
+export function initOsCouponSchema(targetDb: DatabaseSync): void {
+  targetDb.exec(`
+    CREATE TABLE IF NOT EXISTS os_coupons (
+      id TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      expires_at TEXT,
+      revoked_at TEXT,
+      redeemed_by_uid TEXT UNIQUE,
+      redeemed_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS os_coupon_redemptions (
+      id TEXT PRIMARY KEY,
+      coupon_id TEXT NOT NULL UNIQUE REFERENCES os_coupons(id),
+      uid TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL,
+      redeemed_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_os_coupon_redemptions_email
+      ON os_coupon_redemptions(email);
+  `);
+}
+
+function hashCouponCode(code: string): string {
+  return crypto.createHash('sha256').update(code.trim().toUpperCase(), 'utf8').digest('hex');
+}
+
+function makeCouponCode(): string {
+  const raw = crypto.randomBytes(12).toString('hex').toUpperCase();
+  const groups = raw.match(/.{1,4}/g) || [];
+  return `IRNIX-${groups.join('-')}`;
+}
+
+export function createOsCoupons(
+  targetDb: DatabaseSync,
+  count: number,
+  expiresAt: string | null,
+  createdBy: string,
+  now = new Date()
+): Array<{ id: string; code: string; expiresAt: string | null }> {
+  if (!Number.isInteger(count) || count < 1 || count > 100) {
+    throw new Error('Coupon count must be an integer between 1 and 100.');
+  }
+  if (expiresAt) {
+    const expiry = Date.parse(expiresAt);
+    if (!Number.isFinite(expiry) || expiry <= now.getTime()) {
+      throw new Error('Coupon expiry must be a valid future date.');
+    }
+  }
+  initOsCouponSchema(targetDb);
+  const createdAt = now.toISOString();
+  const result: Array<{ id: string; code: string; expiresAt: string | null }> = [];
+  targetDb.exec('BEGIN IMMEDIATE');
+  try {
+    for (let i = 0; i < count; i += 1) {
+      const id = crypto.randomUUID();
+      const code = makeCouponCode();
+      targetDb.prepare(
+        'INSERT INTO os_coupons (id, code_hash, created_at, created_by, expires_at) VALUES (?, ?, ?, ?, ?)'
+      ).run(id, hashCouponCode(code), createdAt, createdBy, expiresAt);
+      result.push({ id, code, expiresAt });
+    }
+    targetDb.exec('COMMIT');
+    return result;
+  } catch (error) {
+    targetDb.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function redeemOsCoupon(
+  targetDb: DatabaseSync,
+  uid: string,
+  email: string,
+  code: string,
+  now = new Date()
+): { ok: true; redemption: CouponRedemption } | { ok: false; reason: CouponFailure } {
+  initOsCouponSchema(targetDb);
+  const normalized = code.trim().toUpperCase();
+  if (!/^IRNIX-(?:[A-F0-9]{4}-){5}[A-F0-9]{4}$/.test(normalized)) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  targetDb.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = targetDb.prepare(
+      'SELECT id FROM os_coupon_redemptions WHERE uid = ?'
+    ).get(uid) as { id: string } | undefined;
+    if (existing) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'account_already_redeemed' };
+    }
+
+    const coupon = targetDb.prepare(
+      'SELECT id, expires_at, revoked_at, redeemed_at FROM os_coupons WHERE code_hash = ?'
+    ).get(hashCouponCode(normalized)) as {
+      id: string;
+      expires_at: string | null;
+      revoked_at: string | null;
+      redeemed_at: string | null;
+    } | undefined;
+
+    if (!coupon) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'invalid' };
+    }
+    if (coupon.revoked_at) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'revoked' };
+    }
+    if (coupon.expires_at && Date.parse(coupon.expires_at) <= now.getTime()) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'expired' };
+    }
+    if (coupon.redeemed_at) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'already_used' };
+    }
+
+    const redeemedAt = now.toISOString();
+    const update = targetDb.prepare(
+      'UPDATE os_coupons SET redeemed_by_uid = ?, redeemed_at = ? WHERE id = ? AND redeemed_at IS NULL AND revoked_at IS NULL'
+    ).run(uid, redeemedAt, coupon.id);
+    if (Number(update.changes) !== 1) {
+      targetDb.exec('ROLLBACK');
+      return { ok: false, reason: 'already_used' };
+    }
+
+    const id = crypto.randomUUID();
+    targetDb.prepare(
+      'INSERT INTO os_coupon_redemptions (id, coupon_id, uid, email, redeemed_at) VALUES (?, ?, ?, ?, ?)'
+    ).run(id, coupon.id, uid, email, redeemedAt);
+    targetDb.exec('COMMIT');
+    return {
+      ok: true,
+      redemption: { id, couponId: coupon.id, uid, email, redeemedAt },
+    };
+  } catch (error) {
+    targetDb.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function getOsCouponRedemption(targetDb: DatabaseSync, uid: string): CouponRedemption | null {
+  initOsCouponSchema(targetDb);
+  const row = targetDb.prepare(
+    'SELECT id, coupon_id, uid, email, redeemed_at FROM os_coupon_redemptions WHERE uid = ?'
+  ).get(uid) as {
+    id: string; coupon_id: string; uid: string; email: string; redeemed_at: string;
+  } | undefined;
+  return row
+    ? { id: row.id, couponId: row.coupon_id, uid: row.uid, email: row.email, redeemedAt: row.redeemed_at }
+    : null;
+}
+
+export function listOsCoupons(targetDb: DatabaseSync): Array<Record<string, unknown>> {
+  initOsCouponSchema(targetDb);
+  return targetDb.prepare(`
+    SELECT c.id, c.created_at AS createdAt, c.created_by AS createdBy,
+      c.expires_at AS expiresAt, c.revoked_at AS revokedAt,
+      c.redeemed_at AS redeemedAt, c.redeemed_by_uid AS redeemedByUid,
+      r.email AS redeemedByEmail
+    FROM os_coupons c
+    LEFT JOIN os_coupon_redemptions r ON r.coupon_id = c.id
+    ORDER BY c.created_at DESC
+  `).all() as Array<Record<string, unknown>>;
+}
+
+export function revokeOsCoupon(targetDb: DatabaseSync, couponId: string, now = new Date()): boolean {
+  initOsCouponSchema(targetDb);
+  const result = targetDb.prepare(
+    'UPDATE os_coupons SET revoked_at = ? WHERE id = ? AND redeemed_at IS NULL AND revoked_at IS NULL'
+  ).run(now.toISOString(), couponId);
+  return Number(result.changes) === 1;
+}
+
+interface FirebaseUser {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+async function verifyFirebaseUser(req: Request): Promise<FirebaseUser | null> {
+  const header = String(req.headers.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (token.length < 40 || !firebasePublicCfg.apiKey) return null;
+  try {
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebasePublicCfg.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!response.ok) return null;
+    const data = await response.json() as {
+      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+    };
+    const user = data.users?.[0];
+    if (!user?.localId || !user.email || !user.emailVerified) return null;
+    return { uid: user.localId, email: user.email, emailVerified: true };
+  } catch {
+    return null;
+  }
+}
+
+async function isAdmin(req: Request): Promise<boolean> {
+  const header = String(req.headers.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const adminToken = (process.env.IRNIX_ADMIN_TOKEN || '').trim();
+  if (adminToken && token.length === adminToken.length) {
+    const a = Buffer.from(token);
+    const b = Buffer.from(adminToken);
+    if (crypto.timingSafeEqual(a, b)) return true;
+  }
+  const user = await verifyFirebaseUser(req);
+  const allowed = (process.env.IRNIX_ADMIN_EMAIL || 'yathgamingh@gmail.com').trim().toLowerCase();
+  return Boolean(user?.email && user.email.toLowerCase() === allowed);
+}
+
+const redeemAttempts = new Map<string, { count: number; resetAt: number }>();
+function allowRedeemAttempt(req: Request, now = Date.now()): boolean {
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const current = redeemAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    redeemAttempts.set(key, { count: 1, resetAt: now + 15 * 60_000 });
+    return true;
+  }
+  current.count += 1;
+  return current.count <= 10;
+}
+
+function sendNoStore(res: Response): void {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+}
+
+export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): void {
+  initOsCouponSchema(targetDb);
+
+  app.post('/api/os/coupons/redeem', async (req, res) => {
+    if (!allowRedeemAttempt(req)) {
+      res.status(429).json({ error: 'Too many coupon attempts. Try again later.' });
+      return;
+    }
+    const user = await verifyFirebaseUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'A verified Firebase account is required.' });
+      return;
+    }
+    const code = typeof req.body?.code === 'string' ? req.body.code : '';
+    if (code.length > 40) {
+      res.status(400).json({ error: 'Invalid coupon code.' });
+      return;
+    }
+    try {
+      const result = redeemOsCoupon(targetDb, user.uid, user.email, code);
+      sendNoStore(res);
+      if (result.ok) {
+        res.json({ ok: true, redemption: result.redemption });
+      } else {
+        const status = result.reason === 'account_already_redeemed' || result.reason === 'already_used' ? 409
+          : result.reason === 'expired' || result.reason === 'revoked' ? 410 : 400;
+        res.status(status).json({ ok: false, reason: result.reason, error: 'Coupon could not be redeemed.' });
+      }
+    } catch {
+      res.status(500).json({ error: 'Coupon redemption failed.' });
+    }
+  });
+
+  app.get('/api/os/coupons/me', async (req, res) => {
+    const user = await verifyFirebaseUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'A verified Firebase account is required.' });
+      return;
+    }
+    sendNoStore(res);
+    res.json({ redemption: getOsCouponRedemption(targetDb, user.uid) });
+  });
+
+  app.post('/api/admin/os/coupons', async (req, res) => {
+    if (!(await isAdmin(req))) {
+      res.status(403).json({ error: 'Administrator authorization required.' });
+      return;
+    }
+    const count = Number(req.body?.count ?? 1);
+    const expiresAt = typeof req.body?.expiresAt === 'string' ? req.body.expiresAt : null;
+    try {
+      const coupons = createOsCoupons(targetDb, count, expiresAt, 'IRNIX administrator');
+      sendNoStore(res);
+      res.status(201).json({ coupons, note: 'Coupon codes are shown once. Store them securely.' });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Unable to create coupons.' });
+    }
+  });
+
+  app.get('/api/admin/os/coupons', async (req, res) => {
+    if (!(await isAdmin(req))) {
+      res.status(403).json({ error: 'Administrator authorization required.' });
+      return;
+    }
+    sendNoStore(res);
+    res.json({ coupons: listOsCoupons(targetDb) });
+  });
+
+  app.post('/api/admin/os/coupons/:id/revoke', async (req, res) => {
+    if (!(await isAdmin(req))) {
+      res.status(403).json({ error: 'Administrator authorization required.' });
+      return;
+    }
+    const revoked = revokeOsCoupon(targetDb, String(req.params.id || ''));
+    sendNoStore(res);
+    res.status(revoked ? 200 : 409).json({ ok: revoked, error: revoked ? undefined : 'Coupon is missing, already redeemed, or already revoked.' });
+  });
+}

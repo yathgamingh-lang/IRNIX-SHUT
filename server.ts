@@ -47,9 +47,11 @@ import {
   MAX_STATIC_BINARY_BYTES,
 } from './src/server/reAnalyzer.ts';
 import { registerActivationRoutes } from './src/server/activationRoutes.ts';
+import { registerOsCouponRoutes } from './src/server/osCoupons.ts';
 import defaultDeviceConnectorService from './src/server/deviceConnector.ts';
 import { createDeviceConnectorHub } from './src/server/deviceConnectorWs.ts';
 import { registerDeviceConnectorRoutes } from './src/server/deviceConnectorRoutes.ts';
+import { resolveRequestFirebaseUser, type RequestAuthUser } from './src/server/firebaseAuth.ts';
 import firebasePublicCfg from './firebase-applet-config.json' with { type: 'json' };
 
 const PORT = Number(process.env.PORT || 3000);
@@ -61,6 +63,49 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'irnix-shut-ai', version: '2.0.0' });
+  });
+
+  const publicApiPath = (pathName: string): boolean =>
+    pathName === '/health' ||
+    pathName === '/distribution/config' ||
+    pathName === '/releases' || pathName.startsWith('/releases/') ||
+    pathName === '/activation' || pathName.startsWith('/activation/') ||
+    pathName === '/connector' || pathName.startsWith('/connector/');
+
+  app.use('/api', async (req, res, next) => {
+    if (req.method === 'OPTIONS' || publicApiPath(req.path)) {
+      next();
+      return;
+    }
+    try {
+      const user = await resolveRequestFirebaseUser(req);
+      if (!user) {
+        res.status(401).json({ error: 'Authentication required. Sign in to IRNIX SHUT to access this endpoint.' });
+        return;
+      }
+      res.locals.irnixUser = user;
+      next();
+    } catch {
+      res.status(401).json({ error: 'Authentication required. Sign in to IRNIX SHUT to access this endpoint.' });
+    }
+  });
+
+  app.get('/api/auth/session', (_req, res) => {
+    const user = res.locals.irnixUser as RequestAuthUser | undefined;
+    if (!user) {
+      res.status(401).json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      user: {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName || null,
+        emailVerified: user.emailVerified,
+        via: user.via,
+      },
+    });
   });
 
   app.get('/api/bootstrap', (_req, res) => {
@@ -1044,6 +1089,7 @@ async function startServer() {
 
   /* -------- ONE-TIME PC ACTIVATION & DEVICE REGISTRATION -------- */
   registerActivationRoutes(app);
+  registerOsCouponRoutes(app, db.getDb());
 
   /* -------- IRNIX DEVICE CONNECTOR (CAPITAL <-> RIVALRI) & DISTRIBUTION -------- */
   const deviceConnectorHub = createDeviceConnectorHub(defaultDeviceConnectorService);

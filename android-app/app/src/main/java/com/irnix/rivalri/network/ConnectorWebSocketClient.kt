@@ -56,6 +56,8 @@ class ConnectorWebSocketClient(private val appContext: Context) {
         .pingInterval(20, TimeUnit.SECONDS)
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(40, TimeUnit.SECONDS)
         .build()
 
     private val prefs = appContext.getSharedPreferences("irnix_rivalri_connector", Context.MODE_PRIVATE)
@@ -65,6 +67,22 @@ class ConnectorWebSocketClient(private val appContext: Context) {
     @Volatile
     private var activeWs: WebSocket? = null
 
+    @Volatile
+    private var firebaseTokenProvider: (suspend () -> String?)? = null
+
+    fun setFirebaseTokenProvider(provider: suspend () -> String?) {
+        firebaseTokenProvider = provider
+    }
+
+    private suspend fun refreshAuthState(): ConnectorUiState {
+        val provider = firebaseTokenProvider
+        if (provider != null) {
+            val freshToken = runCatching { provider() }.getOrNull().orEmpty()
+            _state.value = _state.value.copy(accountToken = freshToken)
+        }
+        return _state.value
+    }
+
     init {
         startHeartbeatLoop()
     }
@@ -73,9 +91,10 @@ class ConnectorWebSocketClient(private val appContext: Context) {
         val deviceId = prefs.getString("device_id", null) ?: ("and_${UUID.randomUUID().toString().take(12)}")
         prefs.edit().putString("device_id", deviceId).apply()
         val token = prefs.getString("device_token", "") ?: ""
+        prefs.edit().remove("account_token").apply()
         return ConnectorUiState(
-            serverBaseUrl = prefs.getString("server_base_url", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000",
-            accountToken = prefs.getString("account_token", "") ?: "",
+            serverBaseUrl = prefs.getString("server_base_url", "https://irnix-shut.onrender.com") ?: "https://irnix-shut.onrender.com",
+            accountToken = "",
             deviceId = deviceId,
             deviceToken = token,
             paired = prefs.getBoolean("paired", false) && token.isNotBlank(),
@@ -87,7 +106,7 @@ class ConnectorWebSocketClient(private val appContext: Context) {
         val cleanedUrl = baseUrl.trim().trimEnd('/')
         prefs.edit()
             .putString("server_base_url", cleanedUrl)
-            .putString("account_token", accountToken.trim())
+            .remove("account_token")
             .apply()
         _state.value = _state.value.copy(serverBaseUrl = cleanedUrl, accountToken = accountToken.trim())
     }
@@ -99,7 +118,7 @@ class ConnectorWebSocketClient(private val appContext: Context) {
 
     fun registerAndConnect() {
         scope.launch {
-            val s = _state.value
+            val s = refreshAuthState()
             if (s.serverBaseUrl.isBlank()) {
                 _state.value = s.copy(lastError = "Enter your IRNIX server HTTPS/WS URL first.")
                 return@launch
@@ -150,7 +169,7 @@ class ConnectorWebSocketClient(private val appContext: Context) {
 
     fun verifyPairingCode(codeRaw: String) {
         scope.launch {
-            val s = _state.value
+            val s = refreshAuthState()
             val normalizedCode = codeRaw.trim().uppercase()
             if (normalizedCode.length < 8) {
                 _state.value = s.copy(lastError = "Enter the 8-character XXXX-XXXX pairing code from IRNIX CAPITAL.")
@@ -197,7 +216,8 @@ class ConnectorWebSocketClient(private val appContext: Context) {
     }
 
     fun openWebSocket() {
-        val s = _state.value
+        scope.launch {
+        val s = refreshAuthState()
         val wsUrl = s.serverBaseUrl
             .replaceFirst("https://", "wss://")
             .replaceFirst("http://", "ws://") + "/ws/device-connector"
@@ -229,6 +249,7 @@ class ConnectorWebSocketClient(private val appContext: Context) {
                 appendLog("WS failure: ${t.message}")
             }
         })
+        }
     }
 
     private fun handleIncomingMessage(raw: String) {
@@ -238,6 +259,12 @@ class ConnectorWebSocketClient(private val appContext: Context) {
                 _state.value = _state.value.copy(wsConnected = true, lastError = "")
                 appendLog("WebSocket authenticated to IRNIX relay.")
                 sendHeartbeat()
+            }
+            "auth_error" -> {
+                val reason = msg.optString("message", "Firebase session rejected. Sign in again.")
+                _state.value = _state.value.copy(wsConnected = false, lastError = reason)
+                appendLog("WebSocket authentication rejected: $reason")
+                activeWs?.close(4001, "Authentication rejected")
             }
             "pairing_verified" -> {
                 _state.value = _state.value.copy(
@@ -357,6 +384,21 @@ class ConnectorWebSocketClient(private val appContext: Context) {
                 put("detail", detail)
             },
         )
+    }
+
+    fun onSignedOut() {
+        activeWs?.close(1000, "Signed out")
+        activeWs = null
+        prefs.edit().remove("account_token").remove("device_token").putBoolean("paired", false).apply()
+        _state.value = _state.value.copy(
+            accountToken = "",
+            deviceToken = "",
+            paired = false,
+            wsConnected = false,
+            pairingBanner = "",
+            lastError = "",
+        )
+        appendLog("RIVALRI signed out; local Firebase and paired-device tokens cleared.")
     }
 
     fun sendHeartbeat() {

@@ -1,6 +1,15 @@
 name: Build, Verify & Publish Windows Releases
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'desktop-app/**'
+      - 'cli/**'
+      - 'src/**'
+      - 'config/**'
+      - 'scripts/**'
+      - '.github/workflows/windows-build.yml'
   push:
     branches: [main]
     tags: ["v*"]
@@ -16,7 +25,10 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    env:
+      CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
 
     steps:
       - name: Checkout repository
@@ -25,7 +37,7 @@ jobs:
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "24.23.0"
 
       - name: Install root dependencies, typecheck, build & run tests
         shell: pwsh
@@ -40,9 +52,9 @@ jobs:
           npm run lint
           npm run build
           npx eslint .
-          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
+          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/firebaseAuth.test.ts cli/src/cli.test.ts
 
-      - name: Build IRNIX SHUT Windows Desktop Installers (NSIS + Portable EXE)
+      - name: Build IRNIX CAPITAL Windows Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
@@ -85,8 +97,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
 
           $requiredExes = @(
-            @{ src = "desktop-app\release\IRNIX-SHUT-Setup-x64.exe"; name = "IRNIX-SHUT-Setup-x64.exe" },
-            @{ src = "desktop-app\release\IRNIX-SHUT-Portable-x64.exe"; name = "IRNIX-SHUT-Portable-x64.exe" },
+            @{ src = "desktop-app\release\IRNIX-CAPITAL-Setup-x64.exe"; name = "IRNIX-CAPITAL-Setup-x64.exe" },
+            @{ src = "desktop-app\release\IRNIX-CAPITAL-Portable-x64.exe"; name = "IRNIX-CAPITAL-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe"; name = "IRNIX-SHUT-CLI-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe"; name = "IRNIX-SHUT-AGY-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"; name = "IRNIX-SHUT-CLI-Setup-x64.exe" }
@@ -155,8 +167,8 @@ jobs:
           generate_release_notes: true
           files: |
             dist-release/install.ps1
-            dist-release/IRNIX-SHUT-Setup-x64.exe
-            dist-release/IRNIX-SHUT-Portable-x64.exe
+            dist-release/IRNIX-CAPITAL-Setup-x64.exe
+            dist-release/IRNIX-CAPITAL-Portable-x64.exe
             dist-release/IRNIX-SHUT-CLI-Setup-x64.exe
             dist-release/IRNIX-SHUT-CLI-Portable-x64.exe
             dist-release/IRNIX-SHUT-AGY-Portable-x64.exe
