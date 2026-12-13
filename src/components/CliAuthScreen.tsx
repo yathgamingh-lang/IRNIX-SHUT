@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, ShieldAlert, ShieldCheck, Terminal, UserCheck } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  signInWithEmail,
   signInWithGoogle,
   signOutFirebase,
+  signUpWithEmail,
   subscribeFirebaseAuth,
   switchGoogleAccount,
 } from '../core/firebaseClient';
@@ -32,6 +34,10 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
   const [busy, setBusy] = useState(false);
   const [completedEmail, setCompletedEmail] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [createAccount, setCreateAccount] = useState(false);
 
   const params = new URLSearchParams(window.location.search);
   const callbackUrl = validateLoopbackCallback(params.get('callback'));
@@ -83,6 +89,21 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
       await sendTokenToCli(signedUser);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Google Sign-In cancelled or failed.');
+      setBusy(false);
+    }
+  };
+
+  const handleEmailAuth = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const signedUser = createAccount
+        ? await signUpWithEmail({ displayName, email, password })
+        : await signInWithEmail(email, password);
+      await sendTokenToCli(signedUser);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Email authentication failed.');
+    } finally {
       setBusy(false);
     }
   };
@@ -181,8 +202,21 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
             ) : (
               <div className="space-y-3">
                 <p className="text-xs leading-relaxed text-zinc-400">
-                  Continue with your Google account to sign in or create your IRNIX SHUT profile via Firebase Authentication.
+                  Sign in with your existing Firebase account, or create a new IRNIX SHUT profile.
                 </p>
+                {createAccount && (
+                  <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Display name" autoComplete="name" className="w-full rounded-lg border border-zinc-800 bg-[#060908] px-3 py-2.5 text-sm text-white" />
+                )}
+                <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="Email address" autoComplete="email" className="w-full rounded-lg border border-zinc-800 bg-[#060908] px-3 py-2.5 text-sm text-white" />
+                <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required minLength={6} placeholder="Password (6+ characters)" autoComplete={createAccount ? 'new-password' : 'current-password'} className="w-full rounded-lg border border-zinc-800 bg-[#060908] px-3 py-2.5 text-sm text-white" />
+                <button type="button" disabled={busy || !email.trim() || !password} onClick={() => void handleEmailAuth()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50">
+                  {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
+                  <span>{createAccount ? 'Create Account & Unlock Terminal' : 'Sign In & Unlock Terminal'}</span>
+                </button>
+                <button type="button" disabled={busy} onClick={() => setCreateAccount((v) => !v)} className="w-full text-xs text-emerald-300 hover:underline">
+                  {createAccount ? 'Already have an account? Sign in' : 'New to IRNIX? Create account'}
+                </button>
+                <div className="my-1 flex items-center gap-3 text-[10px] text-zinc-500"><span className="h-px flex-1 bg-white/10" />OR<span className="h-px flex-1 bg-white/10" /></div>
                 <button
                   type="button"
                   disabled={busy}
