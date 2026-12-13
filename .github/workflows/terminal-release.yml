@@ -12,6 +12,7 @@ on:
       - "bun.lock"
       - "vite.config.ts"
       - "index.html"
+      - "irnix-os/windows/**"
   push:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - ".github/workflows/terminal-release.yml"
       - "install.ps1"
       - "README.md"
+      - "irnix-os/windows/**"
   workflow_dispatch:
 
 permissions:
