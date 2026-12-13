@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "src/components/OneKeyPortal.tsx"
+      - "src/components/onekey/**"
       - "src/core/**"
       - "src/server/**"
       - "package.json"
