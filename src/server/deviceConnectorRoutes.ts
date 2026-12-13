@@ -256,6 +256,28 @@ export function registerDeviceConnectorRoutes(
     }
 
     const live = hub.isDeviceConnectedWs(device.deviceId);
+    if (parsed.actionType === 'screen_start' || parsed.actionType === 'screen_stop') {
+      if (!live) {
+        res.status(503).json({ error: 'Open IRNIX RIVALRI on the paired phone and reconnect it before controlling screen sharing.' });
+        return;
+      }
+      const starting = parsed.actionType === 'screen_start';
+      const sent = hub.broadcastToDevice(device.deviceId, starting
+        ? { type: 'screen_start_requested', quality: 'medium', maxFps: 10 }
+        : { type: 'screen_stop_requested', reason: 'Stopped from IRNIX ONEKEY' });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: sent,
+        command: {
+          status: sent ? 'sent' : 'failed',
+          resultSummary: starting
+            ? 'Screen-share request sent. If RIVALRI has not already received Android screen-capture consent, approve it on the phone.'
+            : 'Screen-share stop request sent to RIVALRI.',
+        },
+        device,
+      });
+      return;
+    }
     if (parsed.actionType === 'get_status' && !live) {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
