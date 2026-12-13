@@ -6,8 +6,8 @@ const descriptions = {
   "Analytics": ["Desktop analytics", "Review current system telemetry.", ["CPU and memory snapshot", "Storage snapshot"]],
   "IRNIX Hub": ["Themes, wallpapers & plugins", "A curated library for IRNIX desktop content.", ["Theme library", "Wallpaper gallery", "Plugin catalog"]],
   "IRNIX Shell": ["Windows desktop experience", "Configure the IRNIX desktop experience. Settings are saved locally; Windows shell changes are not applied by this prototype.", ["Dock preference", "Animations preference", "Workspace count", "Wallpaper preference"]],
-  "IRNIX TE": ["IRNIX Tweaks Engine", "Read-only detection for common Windhawk install paths. Mod installation, activation, and management are not implemented yet.", ["Windhawk detection", "Mod catalog (planned)", "Safe mode and rollback (planned)"]],
-  "IRNIX Rainmeter": ["Desktop skin manager", "Read-only detection for common Rainmeter install paths. Skin import, activation, and management are not implemented yet.", ["Rainmeter detection", "Skin import (planned)", "Skin management (planned)"]],
+  "IRNIX TE": ["IRNIX Tweaks Engine", "Detect and open an existing Windhawk installation. Mod installation, activation, and management are not implemented yet.", ["Windhawk detection and launch", "Mod catalog (planned)", "Safe mode and rollback (planned)"]],
+  "IRNIX Rainmeter": ["Desktop skin manager", "Detect and open an existing Rainmeter installation. Skin import, activation, and management are not implemented yet.", ["Rainmeter detection and launch", "Skin import (planned)", "Skin management (planned)"]],
   "Developer": ["Developer tools", "Build, inspect and validate IRNIX extensions.", ["Extension SDK (planned)", "Diagnostics"]],
   "Settings": ["Control Center settings", "Save local IRNIX OS appearance and workspace preferences, with local preferences backup and restore.", []],
   "About Us": ["About IRNIX OS", "IRNIX OS Windows Edition — Genesis development prototype.", ["Version 0.1.0", "Windows 10/11 x64 only"]]
