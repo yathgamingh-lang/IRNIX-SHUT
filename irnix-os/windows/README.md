@@ -33,3 +33,20 @@ The unsigned development installer is written to `dist/`.
 No Windows Defender, UAC, Windows Update, or security service is disabled. System-level modifications must require explicit user approval and provide backup, audit logs, safe mode, and rollback before they are enabled.
 
 Do not copy upstream projects and merely rename their branding. Before bundling or modifying Windhawk, Rainmeter, Seelen UI, or other upstream projects, preserve their notices and comply with their licenses and source-offer obligations.
+
+
+## Added local integrations (development branch)
+
+- Windhawk 2.x CLI discovery and JSON mod inventory, catalog install by explicit mod ID, enable/disable/update, and confirmed removal. This requires a Windhawk build that includes `windhawk-cli.exe`; older builds fall back to unavailable status rather than pretending to manage mods.
+- Rainmeter skin discovery from the standard Documents folder, activate/deactivate using Rainmeter bangs, and launch the official `.rmskin` installer after the user chooses a package.
+- Windows System Restore point request and the native System Restore UI. Restore-point creation can require an elevated app and Windows System Protection to be enabled.
+- Shortcuts to the native Windows Personalization and Colors settings.
+- These are local Windows-only actions; the hosted website cannot execute them on a user's PC. They still require testing on supported Windows hardware.
+
+## Signing
+
+The Windows CI can sign the installer only when repository secrets `WINDOWS_CERTIFICATE_PFX` (base64-encoded PFX) and `WINDOWS_CERTIFICATE_PASSWORD` are configured. Without those secrets CI intentionally produces an unsigned development artifact and labels it as such. No certificate or private key is committed to this repository.
+
+## Backup and recovery boundary
+
+The existing preferences backup remains an IRNIX settings backup, not a full Windows image. The added System Restore integration can create a Windows restore point and open Windows' own restore workflow, but it is not a substitute for a tested full-volume/system-image backup to a separate physical drive. A production full-image backup/restore flow must be tested on the target PC and must never silently overwrite user data.

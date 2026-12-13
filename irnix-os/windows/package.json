@@ -24,7 +24,8 @@
       "styles.css",
       "renderer.js",
       "preload.js",
-      "package.json"
+      "package.json",
+      "windows-integrations.js"
     ],
     "win": {
       "target": "nsis",

@@ -6,5 +6,14 @@ contextBridge.exposeInMainWorld("irnixOS", Object.freeze({
   saveSettings: settings => ipcRenderer.invoke("irnix-os:save-settings", settings),
   backupSettings: () => ipcRenderer.invoke("irnix-os:backup-settings"),
   restoreSettings: () => ipcRenderer.invoke("irnix-os:restore-settings"),
-  launchIntegration: key => ipcRenderer.invoke("irnix-os:launch-integration", key)
+  launchIntegration: key => ipcRenderer.invoke("irnix-os:launch-integration", key),
+  getWindhawkMods: () => ipcRenderer.invoke("irnix-os:windhawk-list"),
+  windhawkAction: (action, id) => ipcRenderer.invoke("irnix-os:windhawk-action", action, id),
+  installWindhawkMod: id => ipcRenderer.invoke("irnix-os:windhawk-install", id),
+  getRainmeterSkins: () => ipcRenderer.invoke("irnix-os:rainmeter-list"),
+  rainmeterAction: (action, config, file) => ipcRenderer.invoke("irnix-os:rainmeter-action", action, config, file),
+  installRainmeterSkin: () => ipcRenderer.invoke("irnix-os:rainmeter-install"),
+  createRestorePoint: () => ipcRenderer.invoke("irnix-os:create-restore-point"),
+  openSystemRestore: () => ipcRenderer.invoke("irnix-os:open-system-restore"),
+  openPersonalization: page => ipcRenderer.invoke("irnix-os:open-personalization", page)
 }));

@@ -1,0 +1,146 @@
+const { app, dialog, shell } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const execFileAsync = promisify(execFile);
+
+function findFile(candidates) {
+  return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
+}
+function windhawkCli() {
+  const pf = process.env.ProgramFiles || "C:\\Program Files";
+  const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  return findFile([
+    path.join(pf, "Windhawk", "windhawk-cli.exe"),
+    path.join(pf86, "Windhawk", "windhawk-cli.exe"),
+    path.join(process.env.LOCALAPPDATA || "", "Programs", "Windhawk", "windhawk-cli.exe")
+  ]);
+}
+function rainmeterExe() {
+  const pf = process.env.ProgramFiles || "C:\\Program Files";
+  const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  return findFile([
+    path.join(pf, "Rainmeter", "Rainmeter.exe"),
+    path.join(pf86, "Rainmeter", "Rainmeter.exe"),
+    path.join(process.env.LOCALAPPDATA || "", "Rainmeter", "Rainmeter.exe")
+  ]);
+}
+async function run(exe, args, timeout = 30000) {
+  return execFileAsync(exe, args, { windowsHide: true, timeout, maxBuffer: 4 * 1024 * 1024 });
+}
+function assertModId(id) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9_.@-]{1,128}$/.test(id)) throw new Error("Invalid Windhawk mod ID.");
+  return id;
+}
+function rainmeterSkinsRoot() {
+  const docs = path.join(process.env.USERPROFILE || "", "Documents", "Rainmeter", "Skins");
+  const oneDrive = path.join(process.env.OneDrive || "", "Documents", "Rainmeter", "Skins");
+  return findFile([docs, oneDrive]) || docs;
+}
+function enumerateRainmeterSkins() {
+  const root = rainmeterSkinsRoot();
+  if (!fs.existsSync(root)) return { installed: Boolean(rainmeterExe()), root, skins: [] };
+  const skins = [];
+  const walk = (dir, depth) => {
+    if (depth > 5 || skins.length >= 500) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (entry.isFile() && entry.name.toLowerCase().endsWith(".ini")) {
+        const relative = path.relative(root, full);
+        const config = path.dirname(relative).split(path.sep).join("\\");
+        if (config && !config.startsWith("..")) skins.push({ config, file: entry.name });
+      }
+    }
+  };
+  walk(root, 0);
+  return { installed: Boolean(rainmeterExe()), root, skins };
+}
+
+function registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, getWindow) {
+  ipcMain.handle("irnix-os:windhawk-list", async event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") return { installed: false, mods: [], reason: "Windows only." };
+    const cli = windhawkCli();
+    if (!cli) return { installed: false, mods: [], reason: "Windhawk 2.x CLI was not found. Install/update Windhawk to a version that includes windhawk-cli.exe." };
+    const { stdout } = await run(cli, ["--json", "mod", "list"]);
+    let mods;
+    try { mods = JSON.parse(stdout); } catch { throw new Error("Windhawk CLI returned an unrecognized mod list."); }
+    return { installed: true, mods: Array.isArray(mods) ? mods : (mods.mods || []), cli };
+  });
+  ipcMain.handle("irnix-os:windhawk-action", async (event, action, rawId) => {
+    assertTrustedSender(event);
+    const allowed = new Set(["enable", "disable", "remove", "update"]);
+    if (!allowed.has(action)) throw new Error("Unsupported Windhawk action.");
+    const id = assertModId(rawId);
+    const cli = windhawkCli();
+    if (!cli) throw new Error("Windhawk CLI was not found.");
+    const args = action === "remove" ? ["--yes", "mod", action, id] : ["mod", action, id];
+    const { stdout, stderr } = await run(cli, args, action === "update" ? 120000 : 45000);
+    return { ok: true, output: (stdout + "\n" + stderr).trim() };
+  });
+  ipcMain.handle("irnix-os:windhawk-install", async (event, rawId) => {
+    assertTrustedSender(event);
+    const id = assertModId(rawId);
+    const cli = windhawkCli();
+    if (!cli) throw new Error("Windhawk CLI was not found.");
+    const { stdout, stderr } = await run(cli, ["mod", "install", id], 180000);
+    return { ok: true, output: (stdout + "\n" + stderr).trim() };
+  });
+  ipcMain.handle("irnix-os:rainmeter-list", event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") return { installed: false, skins: [], reason: "Windows only." };
+    return enumerateRainmeterSkins();
+  });
+  ipcMain.handle("irnix-os:rainmeter-action", async (event, action, config, file) => {
+    assertTrustedSender(event);
+    if (!["activate", "deactivate"].includes(action)) throw new Error("Unsupported Rainmeter action.");
+    if (typeof config !== "string" || config.length > 240 || config.includes("..") || /[<>:"|?*]/.test(config)) throw new Error("Invalid Rainmeter config.");
+    const found = enumerateRainmeterSkins().skins.find(s => s.config === config && (!file || s.file === file));
+    if (!found) throw new Error("That skin is not present in the local Rainmeter Skins folder.");
+    const exe = rainmeterExe();
+    if (!exe) throw new Error("Rainmeter was not found.");
+    const bang = action === "activate"
+      ? '!ActivateConfig "' + found.config + '" "' + found.file + '"'
+      : '!DeactivateConfig "' + found.config + '"';
+    await run(exe, [bang], 15000);
+    return { ok: true };
+  });
+  ipcMain.handle("irnix-os:rainmeter-install", async event => {
+    assertTrustedSender(event);
+    const result = await dialog.showOpenDialog(getWindow(), {
+      title: "Choose a Rainmeter skin package",
+      properties: ["openFile"],
+      filters: [{ name: "Rainmeter skin packages", extensions: ["rmskin"] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return { canceled: true };
+    const error = await shell.openPath(result.filePaths[0]);
+    if (error) throw new Error(error);
+    return { ok: true, message: "Rainmeter Skin Installer opened. Review the package and approve installation there." };
+  });
+  ipcMain.handle("irnix-os:create-restore-point", async event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows restore points are available only on Windows.");
+    const script = "Checkpoint-Computer -Description 'IRNIX OS pre-change checkpoint' -RestorePointType 'MODIFY_SETTINGS'; 'Restore point request completed.'";
+    const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 60000);
+    return { ok: true, output: stdout.trim() };
+  });
+  ipcMain.handle("irnix-os:open-system-restore", event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows only.");
+    const child = execFile("rstrui.exe", [], { windowsHide: false, detached: true, stdio: "ignore" });
+    child.unref();
+    return { ok: true };
+  });
+  ipcMain.handle("irnix-os:open-personalization", (event, page) => {
+    assertTrustedSender(event);
+    const targets = { personalization: "ms-settings:personalization", colors: "ms-settings:colors", background: "ms-settings:personalization-background" };
+    if (!Object.hasOwn(targets, page)) throw new Error("Unsupported Windows Settings page.");
+    const child = execFile("explorer.exe", [targets[page]], { windowsHide: false, detached: true, stdio: "ignore" });
+    child.unref();
+    return { ok: true };
+  });
+}
+module.exports = { registerWindowsIntegrationIpc };

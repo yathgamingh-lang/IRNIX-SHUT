@@ -5,6 +5,7 @@ const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { pathToFileURL } = require("node:url");
+const { registerWindowsIntegrationIpc } = require("./windows-integrations");
 const execFileAsync = promisify(execFile);
 
 let mainWindow;
@@ -266,6 +267,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerIpc();
+  registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, () => mainWindow);
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

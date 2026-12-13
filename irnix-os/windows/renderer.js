@@ -70,48 +70,120 @@ async function renderUsage() {
 }
 
 async function renderIntegrationStatus(key) {
-  actions.replaceChildren(makeCard("Runtime detection", "Checking known local installation paths…", "LOADING"));
+  actions.replaceChildren(makeCard("Integration", "Checking installed components…", "LOADING"));
   try {
-    const info = await window.irnixOS.getSystemInfo();
-    const item = info.integrations && info.integrations[key];
     actions.replaceChildren();
-    if (!item) {
-      addMetric("Runtime status", "Detection is unavailable on this platform.", "UNAVAILABLE");
+    if (key === "windhawk") {
+      const result = await window.irnixOS.getWindhawkMods();
+      addMetric("Windhawk CLI", result.installed ? "Detected: " + result.cli : (result.reason || "Not installed"), result.installed ? "READY" : "NOT FOUND");
+      const installPanel = document.createElement("div");
+      installPanel.className = "action-card";
+      const installTitle = document.createElement("b");
+      installTitle.textContent = "Install a Windhawk catalog mod";
+      const idInput = document.createElement("input");
+      idInput.type = "text";
+      idInput.maxLength = 128;
+      idInput.placeholder = "Windhawk mod ID";
+      idInput.autocomplete = "off";
+      const installButton = document.createElement("button");
+      installButton.className = "quick-button";
+      installButton.textContent = "Install mod";
+      const installStatus = document.createElement("p");
+      installStatus.setAttribute("role", "status");
+      installButton.addEventListener("click", async () => {
+        const id = idInput.value.trim();
+        if (!/^[A-Za-z0-9_.@-]{1,128}$/.test(id)) { installStatus.textContent = "Enter a valid mod ID."; return; }
+        if (!confirm("Install Windhawk mod '" + id + "'? Review the mod source and publisher before enabling it.")) return;
+        installButton.disabled = true;
+        installStatus.textContent = "Installing…";
+        try { const r = await window.irnixOS.installWindhawkMod(id); installStatus.textContent = r.output || "Install completed."; await renderIntegrationStatus("windhawk"); }
+        catch (e) { installStatus.textContent = e.message || String(e); }
+        finally { installButton.disabled = false; }
+      });
+      installPanel.append(installTitle, idInput, installButton, installStatus);
+      actions.append(installPanel);
+      if (result.installed) {
+        const mods = Array.isArray(result.mods) ? result.mods : [];
+        if (!mods.length) actions.append(makeCard("Installed mods", "No installed mods were returned by Windhawk.", "EMPTY"));
+        mods.forEach(mod => {
+          const id = mod.id || mod.modId || mod.mod_id;
+          const name = mod.name || id || "Windhawk mod";
+          const enabled = mod.enabled === true || mod.isEnabled === true || mod.status === "enabled";
+          const card = document.createElement("div");
+          card.className = "action-card";
+          const heading = document.createElement("b");
+          heading.textContent = name + (id ? " • " + id : "");
+          const detail = document.createElement("p");
+          detail.textContent = "Status: " + (enabled ? "Enabled" : "Disabled") + (mod.version ? " • Version " + mod.version : "");
+          card.append(heading, detail);
+          if (id) {
+            const action = document.createElement("button");
+            action.className = "quick-button";
+            action.textContent = enabled ? "Disable" : "Enable";
+            action.addEventListener("click", async () => {
+              action.disabled = true;
+              try { await window.irnixOS.windhawkAction(enabled ? "disable" : "enable", id); await renderIntegrationStatus("windhawk"); }
+              catch (e) { detail.textContent = e.message || String(e); action.disabled = false; }
+            });
+            const remove = document.createElement("button");
+            remove.className = "quick-button";
+            remove.textContent = "Remove";
+            remove.addEventListener("click", async () => {
+              if (!confirm("Remove Windhawk mod '" + id + "'? This deletes its installed mod data.")) return;
+              remove.disabled = true;
+              try { await window.irnixOS.windhawkAction("remove", id); await renderIntegrationStatus("windhawk"); }
+              catch (e) { detail.textContent = e.message || String(e); remove.disabled = false; }
+            });
+            card.append(action, remove);
+          }
+          actions.append(card);
+        });
+      }
       return;
     }
-    addMetric(
-      key === "windhawk" ? "Windhawk runtime" : "Rainmeter runtime",
-      item.installed ? "Detected: " + item.executable : "Not detected in standard installation paths.",
-      item.installed ? "FOUND" : "NOT INSTALLED"
-    );
-    addMetric(
-      "Integration status",
-      "IRNIX can detect and open an existing application. It does not install, configure, activate, or remove third-party mods or skins.",
-      "NO SYSTEM CHANGES"
-    );
-    if (item.installed) {
-      const launch = document.createElement("button");
-      launch.className = "quick-button";
-      launch.type = "button";
-      launch.textContent = key === "windhawk" ? "Open Windhawk" : "Open Rainmeter";
-      const launchStatus = document.createElement("p");
-      launchStatus.setAttribute("role", "status");
-      launch.addEventListener("click", async () => {
-        launch.disabled = true;
-        launchStatus.textContent = "Launching the detected application…";
-        try {
-          await window.irnixOS.launchIntegration(key);
-          launchStatus.textContent = "Launch request sent to Windows.";
-        } catch (error) {
-          launchStatus.textContent = error.message || String(error);
-        } finally {
-          launch.disabled = false;
-        }
+    const result = await window.irnixOS.getRainmeterSkins();
+    addMetric("Rainmeter", result.installed ? "Detected" : "Not installed", result.installed ? "READY" : "NOT FOUND");
+    const install = document.createElement("button");
+    install.className = "quick-button";
+    install.textContent = "Install .rmskin package";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    install.addEventListener("click", async () => {
+      install.disabled = true;
+      try { const r = await window.irnixOS.installRainmeterSkin(); status.textContent = r.message || (r.canceled ? "Canceled." : "Installer opened."); }
+      catch (e) { status.textContent = e.message || String(e); }
+      finally { install.disabled = false; }
+    });
+    actions.append(install, status);
+    if (!result.skins.length) actions.append(makeCard("Installed skins", "No Rainmeter .ini skins were found in the standard Documents folder.", "EMPTY"));
+    result.skins.forEach(skin => {
+      const card = document.createElement("div");
+      card.className = "action-card";
+      const heading = document.createElement("b");
+      heading.textContent = skin.config + " • " + skin.file;
+      const activate = document.createElement("button");
+      activate.className = "quick-button";
+      activate.textContent = "Activate";
+      activate.addEventListener("click", async () => {
+        activate.disabled = true;
+        try { await window.irnixOS.rainmeterAction("activate", skin.config, skin.file); status.textContent = "Activation command sent to Rainmeter."; }
+        catch (e) { status.textContent = e.message || String(e); }
+        finally { activate.disabled = false; }
       });
-      actions.append(launch, launchStatus);
-    }
+      const deactivate = document.createElement("button");
+      deactivate.className = "quick-button";
+      deactivate.textContent = "Deactivate";
+      deactivate.addEventListener("click", async () => {
+        deactivate.disabled = true;
+        try { await window.irnixOS.rainmeterAction("deactivate", skin.config, skin.file); status.textContent = "Deactivation command sent to Rainmeter."; }
+        catch (e) { status.textContent = e.message || String(e); }
+        finally { deactivate.disabled = false; }
+      });
+      card.append(heading, activate, deactivate);
+      actions.append(card);
+    });
   } catch (error) {
-    actions.replaceChildren(makeCard("Runtime detection unavailable", error.message || String(error), "ERROR"));
+    actions.replaceChildren(makeCard("Integration unavailable", error.message || String(error), "ERROR"));
   }
 }
 
@@ -228,6 +300,30 @@ async function renderSettings() {
         restore.disabled = false;
       }
     });
+    const restorePoint = document.createElement("button");
+    restorePoint.className = "quick-button";
+    restorePoint.textContent = "Create Windows restore point";
+    restorePoint.addEventListener("click", async () => {
+      if (!confirm("Create a Windows System Restore point before system changes? Windows may require IRNIX OS to be run as Administrator.")) return;
+      restorePoint.disabled = true;
+      status.textContent = "Requesting Windows restore point…";
+      try { const result = await window.irnixOS.createRestorePoint(); status.textContent = result.output || "Restore point request completed."; }
+      catch (e) { status.textContent = e.message || String(e); }
+      finally { restorePoint.disabled = false; }
+    });
+    const openRestore = document.createElement("button");
+    openRestore.className = "quick-button";
+    openRestore.textContent = "Open Windows System Restore";
+    openRestore.addEventListener("click", async () => { try { await window.irnixOS.openSystemRestore(); status.textContent = "Windows System Restore opened. Choose a restore point in Windows."; } catch (e) { status.textContent = e.message || String(e); } });
+    const personalization = document.createElement("button");
+    personalization.className = "quick-button";
+    personalization.textContent = "Open Windows Personalization";
+    personalization.addEventListener("click", async () => { try { await window.irnixOS.openPersonalization("personalization"); } catch (e) { status.textContent = e.message || String(e); } });
+    const colors = document.createElement("button");
+    colors.className = "quick-button";
+    colors.textContent = "Open Windows Colors";
+    colors.addEventListener("click", async () => { try { await window.irnixOS.openPersonalization("colors"); } catch (e) { status.textContent = e.message || String(e); } });
+    form.append(restorePoint, openRestore, personalization, colors);
     form.append(themeLabel, dockLabel, animationLabel, workspaceLabel, wallpaperLabel, save, backup, restore, backupNote, status);
     actions.append(form);
   } catch (error) {
