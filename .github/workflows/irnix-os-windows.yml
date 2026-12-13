@@ -9,6 +9,12 @@ on:
     paths:
       - "irnix-os/windows/**"
       - ".github/workflows/irnix-os-windows.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "irnix-os/windows/**"
+      - ".github/workflows/irnix-os-windows.yml"
   workflow_dispatch:
 
 permissions:
