@@ -241,6 +241,15 @@ function allowRedeemAttempt(req: Request, now = Date.now()): boolean {
   const key = req.ip || req.socket.remoteAddress || 'unknown';
   const current = redeemAttempts.get(key);
   if (!current || current.resetAt <= now) {
+    if (redeemAttempts.size >= 10_000) {
+      for (const [entryKey, entry] of redeemAttempts) {
+        if (entry.resetAt <= now) redeemAttempts.delete(entryKey);
+      }
+      if (redeemAttempts.size >= 10_000) {
+        const oldestKey = redeemAttempts.keys().next().value;
+        if (oldestKey) redeemAttempts.delete(oldestKey);
+      }
+    }
     redeemAttempts.set(key, { count: 1, resetAt: now + 15 * 60_000 });
     return true;
   }
@@ -257,6 +266,7 @@ export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): vo
   initOsCouponSchema(targetDb);
 
   app.post('/api/os/coupons/redeem', async (req, res) => {
+    sendNoStore(res);
     if (!allowRedeemAttempt(req)) {
       res.status(429).json({ error: 'Too many coupon attempts. Try again later.' });
       return;
@@ -287,6 +297,7 @@ export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): vo
   });
 
   app.get('/api/os/coupons/me', async (req, res) => {
+    sendNoStore(res);
     const user = await verifyFirebaseUser(req);
     if (!user) {
       res.status(401).json({ error: 'A verified Firebase account is required.' });
@@ -297,6 +308,7 @@ export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): vo
   });
 
   app.post('/api/admin/os/coupons', async (req, res) => {
+    sendNoStore(res);
     if (!(await isAdmin(req))) {
       res.status(403).json({ error: 'Administrator authorization required.' });
       return;
@@ -313,6 +325,7 @@ export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): vo
   });
 
   app.get('/api/admin/os/coupons', async (req, res) => {
+    sendNoStore(res);
     if (!(await isAdmin(req))) {
       res.status(403).json({ error: 'Administrator authorization required.' });
       return;
@@ -322,6 +335,7 @@ export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): vo
   });
 
   app.post('/api/admin/os/coupons/:id/revoke', async (req, res) => {
+    sendNoStore(res);
     if (!(await isAdmin(req))) {
       res.status(403).json({ error: 'Administrator authorization required.' });
       return;
