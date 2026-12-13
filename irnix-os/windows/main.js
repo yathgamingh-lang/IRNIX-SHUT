@@ -69,9 +69,19 @@ function backupSettings() {
   };
   const target = SETTINGS_BACKUP_FILE();
   const temporary = target + ".tmp";
+  const previous = target + ".previous";
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(temporary, JSON.stringify(snapshot, null, 2), { encoding: "utf8", mode: 0o600 });
-  fs.renameSync(temporary, target);
+  try {
+    fs.rmSync(previous, { force: true });
+    if (fs.existsSync(target)) fs.renameSync(target, previous);
+    fs.renameSync(temporary, target);
+    fs.rmSync(previous, { force: true });
+  } catch (error) {
+    if (!fs.existsSync(target) && fs.existsSync(previous)) fs.renameSync(previous, target);
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
   return { ok: true, createdAt: snapshot.createdAt };
 }
 
@@ -206,7 +216,8 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true, nodeIntegration: false, sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      webviewTag: false, webSecurity: true, allowRunningInsecureContent: false
     }
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
