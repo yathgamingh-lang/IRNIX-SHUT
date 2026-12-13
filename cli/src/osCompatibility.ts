@@ -19,11 +19,11 @@ export function getOsCompatibilityReport(): OsCompatibilityReport {
   const totalMemoryGb = Math.round((os.totalmem() / 1024 ** 3) * 10) / 10;
   const notes: string[] = [];
   const isWindows = platform === 'win32';
-  const is64Bit = architecture === 'x64' || architecture === 'arm64';
+  const is64Bit = architecture === 'x64';
   const enoughMemory = totalMemoryGb >= 4;
 
   if (!isWindows) notes.push('IRNIX OS currently supports Windows only.');
-  if (!is64Bit) notes.push('A 64-bit Windows architecture is required.');
+  if (!is64Bit) notes.push('Windows x64 is required for the current IRNIX OS target.');
   if (!enoughMemory) notes.push('At least 4 GB RAM is recommended for the initial release.');
   if (isWindows && is64Bit && enoughMemory) {
     notes.push('Basic platform and memory checks passed. Full compatibility validation is still required.');
