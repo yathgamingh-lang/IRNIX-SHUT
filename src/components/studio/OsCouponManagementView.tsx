@@ -47,6 +47,9 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
     const data = await response.json() as { coupons?: OsCoupon[]; error?: string; note?: string; redemption?: OsCouponRedemption | null };
     if (!response.ok) {
       if (response.status === 403) setAuthorized(false);
+      if (response.status === 503) {
+        throw new Error('OS coupons are paused on the Free Render deployment because it has no durable database disk. No coupon or account entitlement can be safely saved yet.');
+      }
       throw new Error(`HTTP ${response.status}: ${data.error || 'Request failed.'}`);
     }
     return data;
