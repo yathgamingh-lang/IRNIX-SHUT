@@ -1,6 +1,15 @@
 name: Build, Verify & Publish Windows Releases
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'desktop-app/**'
+      - 'cli/**'
+      - 'src/**'
+      - 'config/**'
+      - 'scripts/**'
+      - '.github/workflows/windows-build.yml'
   push:
     branches: [main]
     tags: ["v*"]
