@@ -24,7 +24,7 @@ export const OneKeyAdminPanel: React.FC = () => {
 
   const headers = async (json = false): Promise<Record<string, string>> => {
     const user = auth.currentUser;
-    const token = user ? await user.getIdToken() : adminToken.trim();
+    const token = adminToken.trim() || (user ? await user.getIdToken() : '');
     return {
       ...(json ? { 'Content-Type': 'application/json' } : {}),
       Authorization: 'Bearer ' + token,
@@ -123,7 +123,19 @@ export const OneKeyAdminPanel: React.FC = () => {
     }
   };
 
-  if (!isAdmin && !storageUnavailable) return null;
+  if (!isAdmin && !storageUnavailable) {
+    return (
+      <section className="mx-auto mt-10 max-w-5xl rounded-2xl border border-white/10 bg-[#0b0e12] p-5">
+        <p className="font-mono text-xs uppercase tracking-wider text-[#22ff88]">Administrator access</p>
+        <h2 className="mt-2 font-display text-lg font-bold text-white">ONEKEY Promo Manager</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input type="password" value={adminToken} onChange={(event) => setAdminToken(event.target.value)} placeholder="Admin token (if configured)" className="min-w-[220px] flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white" />
+          <button onClick={() => void loadCoupons()} disabled={busy || !adminToken.trim()} className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white disabled:opacity-40">Verify admin access</button>
+        </div>
+        <p className="mt-3 text-xs text-zinc-500">Admin access is checked by the server. Only configured IRNIX administrators can generate or revoke promo codes.</p>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto mt-10 max-w-5xl rounded-2xl border border-white/10 bg-[#0b0e12] p-6">
