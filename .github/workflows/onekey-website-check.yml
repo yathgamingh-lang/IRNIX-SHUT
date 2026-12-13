@@ -35,5 +35,7 @@ jobs:
         run: |
           npm ci --prefix cli
           npm run build --prefix cli
+      - name: OS coupon security tests
+        run: npx tsx --test src/server/osCoupons.test.ts
       - name: TypeScript validation
         run: npm run lint
