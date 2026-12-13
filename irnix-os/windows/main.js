@@ -110,6 +110,20 @@ function findInstalledExecutable(candidates) {
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
 
+function launchDetectedIntegration(key) {
+  if (key !== "windhawk" && key !== "rainmeter") {
+    throw new Error("Unsupported third-party integration.");
+  }
+  const integration = detectOptionalIntegrations()[key];
+  if (!integration.installed || !integration.executable) {
+    throw new Error("The selected application was not found in standard installation paths.");
+  }
+  execFile(integration.executable, [], { windowsHide: false }, error => {
+    if (error) console.error("IRNIX integration launch failed:", error.message);
+  });
+  return { ok: true, application: key };
+}
+
 function detectOptionalIntegrations() {
   const programFiles = process.env.ProgramFiles || "C:\\Program Files";
   const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
@@ -218,6 +232,10 @@ function registerIpc() {
   ipcMain.handle("irnix-os:restore-settings", event => {
     assertTrustedSender(event);
     return restoreSettings();
+  });
+  ipcMain.handle("irnix-os:launch-integration", (event, key) => {
+    assertTrustedSender(event);
+    return launchDetectedIntegration(key);
   });
 }
 
