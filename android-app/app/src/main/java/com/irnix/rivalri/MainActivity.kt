@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,20 +46,25 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.irnix.rivalri.auth.FirebaseAuthClient
+import com.irnix.rivalri.auth.FirebaseSession
 import com.irnix.rivalri.network.ConnectorWebSocketClient
 import com.irnix.rivalri.services.IrnixAccessibilityService
 import com.irnix.rivalri.services.IrnixCallScreeningService
@@ -67,6 +73,7 @@ import com.irnix.rivalri.ui.components.NeuralCoreState
 import com.irnix.rivalri.ui.components.NeuralCoreView
 import com.irnix.rivalri.ui.theme.IrnixPalette
 import com.irnix.rivalri.ui.theme.IrnixTheme
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
@@ -77,15 +84,50 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         val connectorClient = ConnectorWebSocketClient.get(this)
+        val authClient = FirebaseAuthClient(this)
+        connectorClient.setFirebaseTokenProvider { authClient.getIdToken(forceRefresh = true) }
 
         setContent {
             IrnixTheme {
-                RivalriRootScreen(
-                    connectorClient = connectorClient,
-                    onSpeak = { line ->
-                        tts?.speak(line, TextToSpeech.QUEUE_FLUSH, null, "irnix_tts")
-                    },
-                )
+                var session by remember { mutableStateOf<FirebaseSession?>(null) }
+                var authReady by remember { mutableStateOf(false) }
+                val uiScope = rememberCoroutineScope()
+
+                LaunchedEffect(Unit) {
+                    session = authClient.restoreSession()
+                    session?.let { connectorClient.updateConnectionSettings(connectorClient.state.value.serverBaseUrl, it.idToken) }
+                    authReady = true
+                }
+
+                when {
+                    !authReady -> Column(
+                        modifier = Modifier.fillMaxSize().background(IrnixPalette.Obsidian),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator(color = IrnixPalette.ElectricGreen)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("Restoring secure RIVALRI session...", color = IrnixPalette.MutedText)
+                    }
+                    session == null -> RivalriAuthGateScreen(authClient) { signedIn ->
+                        session = signedIn
+                        connectorClient.updateConnectionSettings(connectorClient.state.value.serverBaseUrl, signedIn.idToken)
+                    }
+                    else -> RivalriRootScreen(
+                        connectorClient = connectorClient,
+                        authEmail = session?.email.orEmpty(),
+                        onSignOut = {
+                            uiScope.launch {
+                                authClient.signOut()
+                                connectorClient.onSignedOut()
+                                session = null
+                            }
+                        },
+                        onSpeak = { line ->
+                            tts?.speak(line, TextToSpeech.QUEUE_FLUSH, null, "irnix_tts")
+                        },
+                    )
+                }
             }
         }
     }
@@ -103,8 +145,72 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
+private fun RivalriAuthGateScreen(
+    authClient: FirebaseAuthClient,
+    onAuthenticated: (FirebaseSession) -> Unit,
+) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var createAccount by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(IrnixPalette.Obsidian).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        NeuralCoreView(state = NeuralCoreState.IDLE, modifier = Modifier.height(112.dp).fillMaxWidth())
+        Text("IRNIX RIVALRI", color = IrnixPalette.ElectricGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Secure Firebase sign-in", color = IrnixPalette.MutedText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(22.dp))
+        if (createAccount) {
+            OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password (6+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        if (error != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(error.orEmpty(), color = IrnixPalette.RubyCrimson, fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Button(
+            enabled = !busy && email.isNotBlank() && password.length >= 6,
+            onClick = {
+                scope.launch {
+                    busy = true
+                    error = null
+                    try {
+                        val result = if (createAccount) authClient.signUp(email, password, displayName) else authClient.signIn(email, password)
+                        onAuthenticated(result)
+                    } catch (ex: Exception) {
+                        error = ex.message ?: "Firebase sign-in failed."
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = IrnixPalette.ElectricGreen, contentColor = IrnixPalette.Obsidian),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (busy) CircularProgressIndicator(color = IrnixPalette.Obsidian, modifier = Modifier.height(18.dp))
+            else Text(if (createAccount) "Create Account" else "Sign In", fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(onClick = { createAccount = !createAccount; error = null }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (createAccount) "Already registered? Sign In" else "New user? Create Account", color = IrnixPalette.ElectricGreen)
+        }
+    }
+}
+
+@Composable
 private fun RivalriRootScreen(
     connectorClient: ConnectorWebSocketClient,
+    authEmail: String,
+    onSignOut: () -> Unit,
     onSpeak: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -114,7 +220,6 @@ private fun RivalriRootScreen(
     var voiceResult by remember { mutableStateOf("Tap Neural-Core or Speak to issue mobile directives.") }
 
     var serverUrlInput by remember(state.serverBaseUrl) { mutableStateOf(state.serverBaseUrl) }
-    var tokenInput by remember(state.accountToken) { mutableStateOf(state.accountToken) }
     var pairingCodeInput by remember { mutableStateOf("") }
 
     val screenCaptureLauncher = rememberLauncherForActivityResult(
@@ -312,17 +417,23 @@ private fun RivalriRootScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = tokenInput,
-                                onValueChange = { tokenInput = it },
-                                label = { Text("Account Token (Firebase ID Token)") },
-                                singleLine = true,
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                            )
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("SIGNED IN", color = IrnixPalette.ElectricGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(authEmail, color = IrnixPalette.TextPrimary, fontSize = 12.sp)
+                                }
+                                OutlinedButton(onClick = onSignOut) {
+                                    Text("Sign Out", color = IrnixPalette.RubyCrimson)
+                                }
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
                                 onClick = {
-                                    connectorClient.updateConnectionSettings(serverUrlInput, tokenInput)
+                                    connectorClient.updateConnectionSettings(serverUrlInput, "")
                                     connectorClient.registerAndConnect()
                                 },
                                 colors = ButtonDefaults.buttonColors(
