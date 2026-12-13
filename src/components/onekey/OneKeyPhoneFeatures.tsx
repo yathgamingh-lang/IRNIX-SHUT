@@ -138,12 +138,24 @@ export const OneKeyPhoneFeatures: React.FC<{ enabled: boolean }> = ({ enabled })
 
   if (!enabled) {
     return (
-      <section className="mx-auto mt-10 max-w-5xl rounded-2xl border border-white/10 bg-[#0b0e12] p-6">
-        <div className="flex items-center gap-3">
-          <LockKeyhole className="h-5 w-5 text-amber-300" />
-          <h2 className="font-display text-xl font-bold text-white">ONEKEY Phone Feature Center</h2>
+      <section className="mx-auto mt-12 max-w-5xl">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-wider text-[#22ff88]">18 phone capabilities</p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-white">ONEKEY Phone Feature Center</h2>
+            <p className="mt-2 text-sm text-zinc-400">Feature preview. Redeem a valid promo code with a verified IRNIX account to unlock eligible controls.</p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/20 px-3 py-1 text-[10px] text-amber-200"><LockKeyhole className="h-3 w-3" /> Locked</span>
         </div>
-        <p className="mt-3 text-sm text-zinc-400">Redeem a valid promo code and sign in with your verified IRNIX account to access the phone feature center.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PHONE_FEATURES.map((feature) => (
+            <article key={feature.title} className="rounded-xl border border-white/10 bg-[#0b0e12] p-4">
+              <h3 className="text-sm font-semibold text-white">{feature.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-400">{feature.detail}</p>
+              <div className="mt-4 inline-flex items-center gap-2 text-[10px] uppercase tracking-wider text-amber-200"><LockKeyhole className="h-3 w-3" /> Promo required</div>
+            </article>
+          ))}
+        </div>
       </section>
     );
   }
