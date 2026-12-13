@@ -67,6 +67,8 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+          npm ci --prefix cli
+          npm run build --prefix cli
           npm run lint
           node --experimental-strip-types --test src/server/osCoupons.test.ts
 
