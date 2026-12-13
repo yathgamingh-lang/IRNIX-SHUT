@@ -61,7 +61,13 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'irnix-shut-ai', version: '2.0.0' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      service: 'irnix-shut-ai',
+      version: '2.0.0',
+      storage: db.getDatabaseStorageStatus(),
+    });
   });
 
   app.get('/api/bootstrap', (_req, res) => {
