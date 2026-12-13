@@ -15,9 +15,31 @@ if (!gotTheLock) {
 }
 
 const ALLOWED_PROVIDERS = new Set(['gemini', 'ollama', 'custom', 'openai', 'anthropic']);
+const ALLOWED_KV_KEYS = new Set(['backendUrl', 'settings', 'lastTab', 'activeWorkspace']);
 
 function getSecretsPath() {
   return path.join(app.getPath('userData'), 'irnix-secrets.json');
+}
+
+function readEncryptedVault(): Record<string, string> {
+  const file = getSecretsPath();
+  if (!fs.existsSync(file)) return Object.create(null);
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
+    const clean: Record<string, string> = Object.create(null);
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string' && key !== '__proto__' && key !== 'constructor' && key !== 'prototype') {
+        clean[key] = value;
+      }
+    }
+    return clean;
+  } catch {
+    return Object.create(null);
+  }
+}
+
+function writeEncryptedVault(vault: Record<string, string>): void {
+  fs.writeFileSync(getSecretsPath(), JSON.stringify(vault, null, 2), { encoding: 'utf-8', mode: 0o600 });
 }
 
 function validateIpcSender(event: IpcMainInvokeEvent): void {
@@ -104,6 +126,15 @@ app.whenReady().then(() => {
     mainWindow.focus();
     mainWindow.webContents.send('irnix:hotkey-activate');
   });
+
+  registerSafeHandle('runtime:getInfo', () => ({
+    appName: 'IRNIX CAPITAL',
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    isPackaged: app.isPackaged,
+    userDataDir: app.getPath('userData'),
+  }));
 
   registerSafeHandle('windows:getTelemetry', () => winCtrl.getSystemTelemetry());
 
@@ -194,18 +225,9 @@ app.whenReady().then(() => {
       return { ok: false, message: 'Windows DPAPI encryption unavailable.' };
     }
     const encrypted = safeStorage.encryptString(rawKey.trim()).toString('base64');
-    const file = getSecretsPath();
-    const current: Record<string, string> = Object.create(null);
-    if (fs.existsSync(file)) {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
-      for (const [k, v] of Object.entries(parsed)) {
-        if (ALLOWED_PROVIDERS.has(k) && typeof v === 'string') {
-          current[k] = v;
-        }
-      }
-    }
+    const current = readEncryptedVault();
     current[provider] = encrypted;
-    fs.writeFileSync(file, JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    writeEncryptedVault(current);
     return { ok: true };
   });
 
@@ -215,6 +237,51 @@ app.whenReady().then(() => {
     if (!fs.existsSync(file)) return false;
     const current = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
     return Object.prototype.hasOwnProperty.call(current, provider) && Boolean(current[provider]);
+  });
+
+  registerSafeHandle('secrets:savePluginSecret', (_e, pluginId: unknown, secretKey: unknown, rawValue: unknown) => {
+    if (
+      typeof pluginId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(pluginId) ||
+      typeof secretKey !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(secretKey) ||
+      typeof rawValue !== 'string'
+    ) return { ok: false, message: 'Invalid plugin secret parameters.' };
+    const vaultKey = `plugin:${pluginId}:${secretKey}`;
+    const current = readEncryptedVault();
+    if (!rawValue.trim()) {
+      delete current[vaultKey];
+      writeEncryptedVault(current);
+      return { ok: true };
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, message: 'Windows DPAPI encryption unavailable.' };
+    }
+    current[vaultKey] = safeStorage.encryptString(rawValue.trim()).toString('base64');
+    writeEncryptedVault(current);
+    return { ok: true };
+  });
+
+  registerSafeHandle('secrets:hasPluginSecret', (_e, pluginId: unknown, secretKey: unknown) => {
+    if (typeof pluginId !== 'string' || typeof secretKey !== 'string') return false;
+    const vaultKey = `plugin:${pluginId}:${secretKey}`;
+    return Object.prototype.hasOwnProperty.call(readEncryptedVault(), vaultKey);
+  });
+
+  registerSafeHandle('kv:get', (_e, key: unknown) => {
+    if (typeof key !== 'string' || !ALLOWED_KV_KEYS.has(key)) return null;
+    const activeDb = getDesktopDb();
+    const row = activeDb.prepare('SELECT value FROM kv_settings WHERE key = ?').get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  });
+
+  registerSafeHandle('kv:set', (_e, key: unknown, value: unknown) => {
+    if (typeof key !== 'string' || !ALLOWED_KV_KEYS.has(key)) return { ok: false };
+    const activeDb = getDesktopDb();
+    if (value === null || value === undefined) {
+      activeDb.prepare('DELETE FROM kv_settings WHERE key = ?').run(key);
+      return { ok: true };
+    }
+    activeDb.prepare('INSERT OR REPLACE INTO kv_settings (key, value) VALUES (?, ?)').run(key, String(value));
+    return { ok: true };
   });
 
   try {
