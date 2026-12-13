@@ -120,6 +120,12 @@ export function getOsCompatibilityReport(): OsCompatibilityReport {
   if (!system.administrator) notes.push('Administrator access is not active. Some optional system integrations may request elevation.');
   if (system.gpuNames.length > 0) notes.push(`Detected graphics: ${system.gpuNames.join(', ')}.`);
 
+  notes.push(`Detected OS: ${system.osCaption} (build ${system.buildNumber}).`);
+  notes.push(`Detected CPU: ${system.cpuName} (${system.cpuCores} cores).`);
+  notes.push(`System drive free space: ${system.systemDriveFreeGb} GB.`);
+  notes.push(`Administrator access: ${system.administrator ? 'available' : 'not active'}.`);
+  if (!hasGpu) notes.push('Graphics adapter: not detected.');
+
   const compatible = is64Bit && totalMemoryGb >= 4 && supportedWindows && enoughCpu && enoughDisk;
   if (compatible) notes.unshift('Base Windows, CPU, memory and storage requirements passed. Review the notes before installation.');
 
