@@ -30,7 +30,7 @@ A Render Blueprint is provided in `render.yaml`, with a production `Dockerfile`.
 
 The planned service origin is `https://irnix-shut.onrender.com`. This is a configuration target, **not proof that the service is deployed**. The owner must create the service in Render, set required environment variables, and verify `/api/health` before activation will work.
 
-The production SQLite database must use Render's persistent disk at `/var/data`. Set `IRNIX_DATA_DIR=/var/data` and `IRNIX_REQUIRE_PERSISTENT_DATA=true`; the server refuses production startup if the separate disk is missing. The health endpoint reports whether the persistent mount is detected. The included Render Blueprint uses a paid Starter web-service plan with a 1 GB disk, so billing information is required before applying it.
+The included Render Blueprint is aligned to the existing Free service and does not request paid resources. Free instances do not provide the dedicated persistent disk needed for durable SQLite storage, so local database contents may be lost when the instance is replaced or redeployed. `/api/health` reports storage readiness. OS coupon APIs return HTTP 503 until a dedicated persistent disk is configured; do not issue coupons or promise durable entitlements on the Free deployment. See `deploy/DEPLOYMENT.md`.
 
 ## GitHub releases
 The Windows workflow builds desktop installers, CLI executables, checksums, and a source archive. GitHub Actions must have repository Contents read/write permissions. Push a `v*` tag after source is committed to publish a release.
