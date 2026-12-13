@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - os/irnix-os-windows-edition
+      - os/windows-control-integrations
+      - main
+    paths:
+      - "irnix-os/windows/**"
+      - ".github/workflows/irnix-os-windows.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "irnix-os/windows/**"
       - ".github/workflows/irnix-os-windows.yml"
@@ -15,6 +23,8 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      IRNIX_SIGNING_AVAILABLE: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
     defaults:
       run:
         working-directory: irnix-os/windows
@@ -27,8 +37,35 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+
+      - name: Configure optional Windows code signing certificate
+        if: env.IRNIX_SIGNING_AVAILABLE == 'true'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "irnix-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          "CSC_LINK=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CSC_KEY_PASSWORD=$env:PFX_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "IRNIX_SIGNING_CONFIGURED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build Windows installer
         run: npm run dist
+      - name: Verify installer signature when signing is configured
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist/*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Installer artifact was not produced." }
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($env:IRNIX_SIGNING_CONFIGURED -eq "true" -and $signature.Status -ne "Valid") {
+            throw "Code-signing was configured but the installer signature is not valid: $($signature.Status)"
+          }
+          if ($env:IRNIX_SIGNING_CONFIGURED -ne "true") {
+            Write-Host "Unsigned development artifact only. Add WINDOWS_CERTIFICATE_PFX and WINDOWS_CERTIFICATE_PASSWORD repository secrets for signed builds."
+          } else {
+            Write-Host "Signed installer verified: $($signature.SignerCertificate.Subject)"
+          }
       - name: Upload development installer
         uses: actions/upload-artifact@v4
         with:

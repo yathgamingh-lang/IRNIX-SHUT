@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { pathToFileURL } = require("node:url");
+const { registerWindowsIntegrationIpc } = require("./windows-integrations");
 const execFileAsync = promisify(execFile);
 
 let mainWindow;
@@ -222,6 +223,32 @@ function registerIpc() {
       integrations: detectOptionalIntegrations()
     };
   });
+  ipcMain.handle("irnix-os:export-hardware-report", async event => {
+    assertTrustedSender(event);
+    const facts = await collectWindowsFacts();
+    const report = {
+      generatedAt: new Date().toISOString(),
+      supported: facts.supported,
+      windowsVersion: facts.windowsVersion,
+      build: facts.build,
+      architecture: facts.architecture,
+      cpu: facts.cpu,
+      cpuCores: facts.cpuCores,
+      ramGb: facts.ramGb,
+      disk: facts.disk,
+      gpu: facts.gpu,
+      isAdministrator: facts.isAdministrator,
+      checks: facts.checks
+    };
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: "Export IRNIX OS hardware compatibility report",
+      defaultPath: "IRNIX-Hardware-Report.json",
+      filters: [{ name: "JSON report", extensions: ["json"] }]
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+    fs.writeFileSync(result.filePath, JSON.stringify(report, null, 2), { encoding: "utf8", mode: 0o600 });
+    return { ok: true, filePath: result.filePath };
+  });
   ipcMain.handle("irnix-os:get-settings", event => {
     assertTrustedSender(event);
     return readSettings();
@@ -266,6 +293,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerIpc();
+  registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, () => mainWindow);
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
