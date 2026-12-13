@@ -83,7 +83,7 @@ Usage:
   irnix inspect <file>             Authorized static PE32/PE32+/ELF inspection
   irnix doctor                     Verify runtime, PATH, registration, and backend connectivity
   irnix config [key=val]           Inspect or update ~/.irnix-shut/config.json
-  /os [check|install]              Check Windows compatibility or install IRNIX OS\n  irnix update                     Verify SHA-256 & update CLI cleanly with auto-rollback
+  /os [check|install]              Check Windows compatibility or install IRNIX OS\n  /agent <prompt>                 Create a custom AI agent\n  /logout                         Sign out of the connected IRNIX account\n  irnix update                     Verify SHA-256 & update CLI cleanly with auto-rollback
   irnix version                    Print CLI version
   irnix help                       Show this help message
 
