@@ -7,6 +7,11 @@ on:
       - ".github/workflows/terminal-release.yml"
       - "install.ps1"
       - "README.md"
+      - "src/**"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "index.html"
   push:
     branches: [main]
     paths:
@@ -45,6 +50,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
           npm run build
           if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
+
+  web_validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Install website dependencies and build
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
 
   terminal:
     if: github.event_name != 'pull_request'
