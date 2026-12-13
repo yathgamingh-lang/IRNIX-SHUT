@@ -288,10 +288,10 @@ app.whenReady().then(() => {
     const iconPath = path.join(__dirname, '../assets/icon.png');
     if (fs.existsSync(iconPath)) {
       tray = new Tray(iconPath);
-      tray.setToolTip('IRNIX SHUT AI');
+      tray.setToolTip('IRNIX CAPITAL');
       tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: 'Show IRNIX SHUT', click: () => mainWindow?.show() },
+          { label: 'Show IRNIX CAPITAL', click: () => mainWindow?.show() },
           { label: 'Quit', click: () => app.quit() },
         ])
       );
