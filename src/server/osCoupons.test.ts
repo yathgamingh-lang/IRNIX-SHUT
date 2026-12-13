@@ -5,6 +5,7 @@ import {
   createOsCoupons,
   getOsCouponRedemption,
   initOsCouponSchema,
+  isOsCouponStorageConfigured,
   listOsCoupons,
   redeemOsCoupon,
   revokeOsCoupon,
@@ -73,4 +74,19 @@ test('OS coupon generator rejects invalid batch sizes and past expiry dates', ()
   } finally {
     db.close();
   }
+});
+
+test('production OS coupons fail closed unless the dedicated persistent disk is configured', () => {
+  assert.equal(isOsCouponStorageConfigured({ NODE_ENV: 'development' }), true);
+  assert.equal(isOsCouponStorageConfigured({ NODE_ENV: 'production' }), false);
+  assert.equal(isOsCouponStorageConfigured({
+    NODE_ENV: 'production',
+    IRNIX_REQUIRE_PERSISTENT_DATA: 'true',
+    IRNIX_DATA_DIR: '/var/data',
+  }), true);
+  assert.equal(isOsCouponStorageConfigured({
+    NODE_ENV: 'production',
+    IRNIX_REQUIRE_PERSISTENT_DATA: 'true',
+    IRNIX_DATA_DIR: '/tmp/data',
+  }), false);
 });
