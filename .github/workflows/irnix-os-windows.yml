@@ -23,6 +23,8 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      IRNIX_SIGNING_AVAILABLE: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
     defaults:
       run:
         working-directory: irnix-os/windows
@@ -37,7 +39,7 @@ jobs:
         run: npm install
 
       - name: Configure optional Windows code signing certificate
-        if: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
+        if: env.IRNIX_SIGNING_AVAILABLE == 'true'
         shell: pwsh
         env:
           PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
