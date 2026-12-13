@@ -134,6 +134,26 @@ function registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, getWindow) 
     child.unref();
     return { ok: true };
   });
+  ipcMain.handle("irnix-os:apply-windows-theme", async (event, theme) => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows only.");
+    if (!["dark", "light"].includes(theme)) throw new Error("Choose either dark or light theme.");
+    const backup = path.join(app.getPath("userData"), "windows-personalize-backup.reg");
+    const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    if (!fs.existsSync(backup)) await run("reg.exe", ["export", key, backup, "/y"], 15000);
+    const value = theme === "dark" ? "0" : "1";
+    const script = "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; New-Item -Path $p -Force | Out-Null; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Type DWord -Value " + value + "; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Type DWord -Value " + value + ";";
+    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 15000);
+    return { ok: true, theme, backupCreated: true, message: "Windows app and system theme values updated. Some apps may need to restart." };
+  });
+  ipcMain.handle("irnix-os:restore-windows-theme", async event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows only.");
+    const backup = path.join(app.getPath("userData"), "windows-personalize-backup.reg");
+    if (!fs.existsSync(backup)) throw new Error("No IRNIX Windows theme backup is available.");
+    await run("reg.exe", ["import", backup], 15000);
+    return { ok: true, message: "Previous Windows personalization registry values restored." };
+  });
   ipcMain.handle("irnix-os:open-personalization", (event, page) => {
     assertTrustedSender(event);
     const targets = { personalization: "ms-settings:personalization", colors: "ms-settings:colors", background: "ms-settings:personalization-background" };

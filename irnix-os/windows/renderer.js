@@ -319,11 +319,32 @@ async function renderSettings() {
     personalization.className = "quick-button";
     personalization.textContent = "Open Windows Personalization";
     personalization.addEventListener("click", async () => { try { await window.irnixOS.openPersonalization("personalization"); } catch (e) { status.textContent = e.message || String(e); } });
+    const applyTheme = document.createElement("button");
+    applyTheme.className = "quick-button";
+    applyTheme.textContent = "Apply selected Windows theme";
+    applyTheme.addEventListener("click", async () => {
+      if (!["dark", "light"].includes(theme.value)) { status.textContent = "Choose Dark or Light before applying a Windows theme."; return; }
+      if (!confirm("Apply the selected theme to Windows for your current user? IRNIX will save the previous personalization registry values first.")) return;
+      applyTheme.disabled = true;
+      try { const result = await window.irnixOS.applyWindowsTheme(theme.value); status.textContent = result.message; }
+      catch (e) { status.textContent = e.message || String(e); }
+      finally { applyTheme.disabled = false; }
+    });
+    const restoreTheme = document.createElement("button");
+    restoreTheme.className = "quick-button";
+    restoreTheme.textContent = "Restore previous Windows theme";
+    restoreTheme.addEventListener("click", async () => {
+      if (!confirm("Restore the Windows theme values saved before the first IRNIX theme change?")) return;
+      restoreTheme.disabled = true;
+      try { const result = await window.irnixOS.restoreWindowsTheme(); status.textContent = result.message; }
+      catch (e) { status.textContent = e.message || String(e); }
+      finally { restoreTheme.disabled = false; }
+    });
     const colors = document.createElement("button");
     colors.className = "quick-button";
     colors.textContent = "Open Windows Colors";
     colors.addEventListener("click", async () => { try { await window.irnixOS.openPersonalization("colors"); } catch (e) { status.textContent = e.message || String(e); } });
-    form.append(restorePoint, openRestore, personalization, colors);
+    form.append(restorePoint, openRestore, personalization, applyTheme, restoreTheme, colors);
     form.append(themeLabel, dockLabel, animationLabel, workspaceLabel, wallpaperLabel, save, backup, restore, backupNote, status);
     actions.append(form);
   } catch (error) {
