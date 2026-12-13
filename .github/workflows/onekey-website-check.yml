@@ -1,0 +1,41 @@
+name: ONEKEY website validation
+
+on:
+  pull_request:
+    paths:
+      - "src/components/OneKeyPortal.tsx"
+      - "src/core/**"
+      - "src/server/**"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/onekey-website-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onekey-website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Install dependencies
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Build website
+        run: npm run build
+      - name: Build CLI types required by server integration tests
+        run: |
+          npm ci --prefix cli
+          npm run build --prefix cli
+      - name: OS coupon security tests
+        run: npx tsx --test src/server/osCoupons.test.ts
+      - name: TypeScript validation
+        run: npm run lint
