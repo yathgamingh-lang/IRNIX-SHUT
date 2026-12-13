@@ -35,7 +35,7 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
 
   const request = async (url: string, init?: RequestInit) => {
     const token = await getFirebaseIdToken();
-    if (!token) throw new Error('Sign in with your verified administrator Google account first.');
+    if (!token) throw new Error('Sign in with your verified Firebase account first.');
     const response = await fetch(url, {
       ...init,
       headers: {
