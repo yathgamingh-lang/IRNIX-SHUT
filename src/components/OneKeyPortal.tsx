@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../core/firebaseClient';
 import { OneKeyPhoneFeatures } from './onekey/OneKeyPhoneFeatures';
+import { OneKeyAdminPanel } from './onekey/OneKeyAdminPanel';
 import { ArrowRight, Copy, KeyRound, LockKeyhole, ShieldCheck, Smartphone, Usb } from 'lucide-react';
 
 const MODULES = [
@@ -167,6 +168,7 @@ export const OneKeyPortal: React.FC = () => {
         </div>
       </div>
       <OneKeyPhoneFeatures enabled={redeemed} />
+      <OneKeyAdminPanel />
 
       <div className="mx-auto mt-8 max-w-5xl rounded-xl border border-white/10 bg-[#0b0e12] p-4 text-xs leading-relaxed text-zinc-500">
         <Smartphone className="mr-2 inline h-4 w-4 text-[#22ff88]" /> Android USB-C companion. No Windows, CAPITAL or RIVALRI application changes are part of ONEKEY.
