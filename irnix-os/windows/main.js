@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const { pathToFileURL } = require("node:url");
 const execFileAsync = promisify(execFile);
 
 let mainWindow;
@@ -23,7 +24,8 @@ function assertTrustedSender(event) {
     throw new Error("Untrusted IRNIX OS IPC sender.");
   }
   const frame = event.senderFrame;
-  if (!frame || frame !== mainWindow.webContents.mainFrame || !frame.url.startsWith("file://")) {
+  const trustedUrl = pathToFileURL(path.join(__dirname, "index.html")).href;
+  if (!frame || frame !== mainWindow.webContents.mainFrame || frame.url !== trustedUrl) {
     throw new Error("IRNIX OS accepts IPC only from its packaged local interface.");
   }
 }
