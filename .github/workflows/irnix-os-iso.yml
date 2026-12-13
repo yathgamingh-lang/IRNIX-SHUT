@@ -1,0 +1,55 @@
+name: Build IRNIX OS ISO
+
+on:
+  push:
+    branches:
+      - os/irnix-os-linux-foundation
+    paths:
+      - 'irnix-os/**'
+      - '.github/workflows/irnix-os-iso.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irnix-os-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-iso:
+    name: Build Debian-based IRNIX OS (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install live-build toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            live-build debootstrap squashfs-tools xorriso \
+            isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin \
+            mtools dosfstools
+
+      - name: Build IRNIX OS ISO
+        working-directory: irnix-os
+        run: sudo ./build.sh
+
+      - name: Verify ISO and checksum
+        working-directory: irnix-os
+        run: |
+          test -s live-image-amd64.hybrid.iso
+          sha256sum --check live-image-amd64.hybrid.iso.sha256
+          ls -lh live-image-amd64.hybrid.iso live-image-amd64.hybrid.iso.sha256
+
+      - name: Upload development ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnix-os-0.1-genesis-amd64
+          path: |
+            irnix-os/live-image-amd64.hybrid.iso
+            irnix-os/live-image-amd64.hybrid.iso.sha256
+          if-no-files-found: error
+          retention-days: 14

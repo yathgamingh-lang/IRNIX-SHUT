@@ -1,0 +1,47 @@
+# Desktop and display manager
+xfce4
+xfce4-goodies
+lightdm
+lightdm-gtk-greeter
+xserver-xorg
+dbus-x11
+
+# Network and hardware support
+network-manager
+network-manager-gnome
+wpasupplicant
+bluez
+blueman
+firmware-linux
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-amd-graphics
+firmware-intel-graphics
+
+# Installer and live environment
+live-boot
+live-config
+live-config-systemd
+live-installer
+user-setup
+sudo
+
+# Everyday utilities
+firefox-esr
+file-roller
+mousepad
+thunar-archive-plugin
+gvfs-backends
+udisks2
+polkitd
+curl
+wget
+git
+nano
+vim-tiny
+htop
+unzip
+zip
+fonts-dejavu
+fonts-noto
