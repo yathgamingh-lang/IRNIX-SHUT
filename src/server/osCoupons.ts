@@ -233,8 +233,10 @@ async function isAdmin(req: Request): Promise<boolean> {
     if (crypto.timingSafeEqual(a, b)) return true;
   }
   const user = await verifyFirebaseUser(req);
-  const allowed = (process.env.IRNIX_ADMIN_EMAIL || 'yathgamingh@gmail.com').trim().toLowerCase();
-  return Boolean(user?.email && user.email.toLowerCase() === allowed);
+  // Fail closed: never grant administrator access to a baked-in account address.
+  // Production must explicitly configure IRNIX_ADMIN_EMAIL in the deployment environment.
+  const allowed = (process.env.IRNIX_ADMIN_EMAIL || '').trim().toLowerCase();
+  return Boolean(allowed && user?.email && user.email.toLowerCase() === allowed);
 }
 
 const redeemAttempts = new Map<string, { count: number; resetAt: number }>();
