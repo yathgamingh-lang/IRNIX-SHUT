@@ -679,7 +679,10 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     A Windows desktop customization and productivity layer built on top of Windows 10/11. IRNIX OS does not replace Windows, install a Linux distribution, or provide a separate operating-system image.
                   </p>
                   <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#22ff88]">/os check</code> for a read-only hardware preflight. Installation will remain unavailable until a real, integrity-verified Windows installer and account-bound coupon service are published.
+                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#22ff88]">/os check</code> for a read-only hardware preflight. The Genesis Control Center prototype also supports local preference backup/restore and read-only detection of existing Windhawk and Rainmeter installations; it does not apply Windows shell changes or install third-party mods.
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+                    Installation will remain unavailable until a signed, integrity-verified Windows installer, persistent production storage, and the account-bound coupon activation flow are deployed and tested.
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
