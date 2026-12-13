@@ -5,6 +5,7 @@ IRNIX SHUT is the Windows/Android AI ecosystem source project. It contains the w
 ## Products
 - **IRNIX CAPITAL** — Windows desktop and command-line experience.
 - **IRNIX RIVALRI** — Android companion application.
+- **IRNIX ONEKEY** — website-based USB-C hardware access flow, using Termux on Android (no separate ONEKEY APK).
 
 ## Local development
 Requirements: Node.js 22.16+ and npm.
@@ -29,6 +30,12 @@ Then open a new PowerShell window and run `irnix`. First-time registration displ
 A Render Blueprint is provided in `render.yaml`, with a production `Dockerfile`. See [`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md).
 
 The planned service origin is `https://irnix-shut.onrender.com`. This is a configuration target, **not proof that the service is deployed**. The owner must create the service in Render, set required environment variables, and verify `/api/health` before activation will work.
+
+The included Render Blueprint is aligned to the existing Free service and does not request paid resources. Free instances do not provide the dedicated persistent disk needed for durable SQLite storage, so local database contents may be lost when the instance is replaced or redeployed. `/api/health` reports storage readiness. OS coupon APIs return HTTP 503 until a dedicated persistent disk is configured; do not issue coupons or promise durable entitlements on the Free deployment. See `deploy/DEPLOYMENT.md`.
+
+## IRNIX ONEKEY hardware access
+
+The website includes the ONEKEY activation portal at `/?onekey=1`. Android hardware discovery is intended to run through Termux + Termux:API (`termux-usb`), not a separate ONEKEY APK. USB VID/PID and descriptors are discovery data only, not cryptographic proof of a unique device. Promo issuance and Hardware Tools access must wait for device-protocol verification and durable server-side storage. See [`docs/ONEKEY_HARDWARE_HANDOFF.md`](docs/ONEKEY_HARDWARE_HANDOFF.md).
 
 ## GitHub releases
 The Windows workflow builds desktop installers, CLI executables, checksums, and a source archive. GitHub Actions must have repository Contents read/write permissions. Push a `v*` tag after source is committed to publish a release.

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { renderStartupBanner } from './logo.js';
+import { getOsCompatibilityReport } from './osCompatibility.js';
 import { createPairingCode, PairingCoordinator, sendPairingRequest } from './pairing.js';
 import { inspectBinaryBuffer, isDisallowedInspectionInput } from './peAnalyzer.js';
 import {
@@ -136,5 +137,26 @@ test('updater verifies SHA-256 digests cleanly and rolls back safely on failed v
     assert.equal(fs.readFileSync(path.join(appDir, 'dist', 'irnix.js'), 'utf8'), '// v1.0.0');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('IRNIX OS compatibility preflight is read-only and reports platform and hardware requirements', () => {
+  const report = getOsCompatibilityReport();
+  assert.equal(typeof report.platform, 'string');
+  assert.equal(typeof report.release, 'string');
+  assert.equal(typeof report.architecture, 'string');
+  assert.ok(report.totalMemoryGb > 0);
+  assert.equal(typeof report.compatible, 'boolean');
+  assert.ok(Array.isArray(report.notes));
+  if (report.platform !== 'win32') {
+    assert.equal(report.compatible, false);
+    assert.equal(report.system, null);
+  } else if (report.system) {
+    assert.equal(typeof report.system.osCaption, 'string');
+    assert.ok(Number.isFinite(report.system.buildNumber));
+    assert.ok(Number.isFinite(report.system.cpuCores));
+    assert.ok(Array.isArray(report.system.gpuNames));
+    assert.ok(Number.isFinite(report.system.systemDriveFreeGb));
+    assert.equal(typeof report.system.administrator, 'boolean');
   }
 });
