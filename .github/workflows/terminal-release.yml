@@ -89,6 +89,11 @@ jobs:
           node-version: "22.16.0"
       - name: Install IRNIX OS dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate IRNIX OS Electron entrypoints
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check renderer.js
       - name: Build unsigned development installer
         run: npm run dist
       - name: Upload development installer artifact
