@@ -47,7 +47,7 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
     const data = await response.json() as { coupons?: OsCoupon[]; error?: string; note?: string; redemption?: OsCouponRedemption | null };
     if (!response.ok) {
       if (response.status === 403) setAuthorized(false);
-      throw new Error(data.error || `Request failed (HTTP ${response.status}).`);
+      throw new Error(`HTTP ${response.status}: ${data.error || 'Request failed.'}`);
     }
     return data;
   };
@@ -60,7 +60,7 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
       setAuthorized(true);
       setCoupons(data.coupons || []);
     } catch (err) {
-      if (authorized === false) {
+      if (err instanceof Error && err.message.startsWith('HTTP 403:')) {
         try {
           const account = await request('/api/os/coupons/me');
           setRedemption(account.redemption || null);
