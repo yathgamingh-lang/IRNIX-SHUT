@@ -142,7 +142,7 @@ function registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, getWindow) 
     const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
     if (!fs.existsSync(backup)) await run("reg.exe", ["export", key, backup, "/y"], 15000);
     const value = theme === "dark" ? "0" : "1";
-    const script = "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; New-Item -Path $p -Force | Out-Null; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Type DWord -Value " + value + "; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Type DWord -Value " + value + ";";
+    const script = "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; New-Item -Path $p -Force | Out-Null; New-ItemProperty -Path $p -Name AppsUseLightTheme -PropertyType DWord -Force -Value " + value + "; New-ItemProperty -Path $p -Name SystemUsesLightTheme -PropertyType DWord -Force -Value " + value + ";";
     await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 15000);
     return { ok: true, theme, backupCreated: true, message: "Windows app and system theme values updated. Some apps may need to restart." };
   });
