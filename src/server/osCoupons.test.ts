@@ -31,7 +31,7 @@ test('OS coupons are stored as hashes and can be redeemed once by one Firebase U
 
     const replay = redeemOsCoupon(db, 'firebase-uid-2', 'other@example.com', coupon.code);
     assert.deepEqual(replay, { ok: false, reason: 'already_used' });
-    const secondForSameUser = redeemOsCoupon(db, 'firebase-uid-1', 'user@example.com', 'IRNIX-0000-0000-0000');
+    const secondForSameUser = redeemOsCoupon(db, 'firebase-uid-1', 'user@example.com', 'IRNIX-0000-0000-0000-0000-0000-0000');
     assert.deepEqual(secondForSameUser, { ok: false, reason: 'account_already_redeemed' });
     assert.equal(listOsCoupons(db).length, 1);
   } finally {
