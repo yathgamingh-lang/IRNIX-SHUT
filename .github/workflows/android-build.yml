@@ -86,6 +86,9 @@ jobs:
             cp "$RELEASE_APK" dist-apk/IRNIX-RIVALRI-release.apk
           fi
           (cd dist-apk && sha256sum *.apk > SHA256SUMS.txt)
+          if [ -s "dist-apk/IRNIX-RIVALRI-release.apk" ]; then
+            (cd dist-apk && sha256sum IRNIX-RIVALRI-release.apk > IRNIX-RIVALRI-release.apk.sha256)
+          fi
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -101,4 +104,4 @@ jobs:
         with:
           files: |
             android-app/dist-apk/IRNIX-RIVALRI-release.apk
-            android-app/dist-apk/SHA256SUMS.txt
+            android-app/dist-apk/IRNIX-RIVALRI-release.apk.sha256
