@@ -528,6 +528,8 @@ async function main() {
     case 'login':
     case 'switch':
       await performInteractiveFirebaseLogin(cmd === 'switch');
+      // `IRNIX LOGIN` should continue directly into the existing connected AI REPL.
+      await runInteractiveShell({ skipAuthPrompt: true });
       break;
 
     case 'logout':
