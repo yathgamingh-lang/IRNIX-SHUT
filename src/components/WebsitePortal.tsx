@@ -28,6 +28,7 @@ import type { DistributionConfig } from '../core/types';
 import { BrandLogo } from './BrandLogo';
 import { NeuralCore, type NeuralCoreState } from './NeuralCore';
 import { SetupWizardModal } from './SetupWizardModal';
+import { OneKeyPortal } from './OneKeyPortal';
 
 interface PublicReleaseArtifact {
   id: string;
@@ -63,7 +64,8 @@ export type WebsitePage =
   | 'about'
   | 'faq'
   | 'privacy'
-  | 'terms';
+  | 'terms'
+  | 'onekey';
 
 interface WebsitePortalProps {
   activePage: WebsitePage;
@@ -209,6 +211,9 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <button type="button" onClick={() => handleNav('faq')} className={navLinkClass('faq')}>
               FAQ
             </button>
+            <button type="button" onClick={() => handleNav('onekey')} className={navLinkClass('onekey')}>
+              ONEKEY
+            </button>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -242,14 +247,14 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
         {mobileMenuOpen && (
           <div className="border-t border-white/10 bg-[#0b0e12] px-6 py-4 md:hidden">
             <div className="flex flex-col gap-3">
-              {(['home', 'features', 'download', 'docs', 'about', 'faq'] as WebsitePage[]).map((p) => (
+              {(['home', 'features', 'download', 'docs', 'about', 'faq', 'onekey'] as WebsitePage[]).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => handleNav(p)}
                   className="py-1 text-left text-sm font-medium capitalize text-zinc-200 hover:text-[#22ff88]"
                 >
-                  {p === 'docs' ? 'Documentation' : p === 'features' ? 'Ecosystem' : p}
+                  {p === 'docs' ? 'Documentation' : p === 'features' ? 'Ecosystem' : p === 'onekey' ? 'IRNIX ONEKEY' : p}
                 </button>
               ))}
               <button
@@ -1247,6 +1252,8 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             </div>
           </section>
         )}
+
+        {activePage === 'onekey' && <OneKeyPortal />}
 
         {activePage === 'about' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
