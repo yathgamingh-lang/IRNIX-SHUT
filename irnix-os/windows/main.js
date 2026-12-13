@@ -153,8 +153,9 @@ function createWindow() {
     }
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  const trustedIndexUrl = pathToFileURL(path.join(__dirname, "index.html")).href;
   mainWindow.webContents.on("will-navigate", (event, target) => {
-    if (!target.startsWith("file://")) event.preventDefault();
+    if (target !== trustedIndexUrl) event.preventDefault();
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
   mainWindow.on("closed", () => { mainWindow = null; });
