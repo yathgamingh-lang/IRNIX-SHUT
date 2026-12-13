@@ -98,7 +98,7 @@ export const OneKeyPortal: React.FC = () => {
         <div className="rounded-2xl border border-white/10 bg-[#0b0e12] p-6">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-5 w-5 text-[#22ff88]" />
-            <h2 className="font-display text-lg font-semibold text-white">Hardware access</h2>
+            <h2 className="font-display text-lg font-semibold text-white">Promo code verification</h2>
           </div>
           <form onSubmit={submitPromo} className="mt-5 space-y-3">
             <label htmlFor="onekey-promo" className="block text-xs font-medium uppercase tracking-wider text-zinc-400">One-time device promo code</label>
