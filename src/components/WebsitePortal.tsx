@@ -662,6 +662,63 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               ))}
             </div>
 
+            <section className="mt-16 rounded-2xl border border-[#22ff88]/20 bg-gradient-to-br from-[#0b1512] via-[#090d10] to-[#0b0e12] p-7 md:p-10">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="rounded-full border border-[#22ff88]/30 bg-[#22ff88]/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#22ff88]">
+                  Windows 10/11 · x64 only
+                </span>
+                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-200">
+                  In development
+                </span>
+              </div>
+              <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:items-start">
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-wider text-[#22ff88]">IRNIX SHUT · New Windows product</p>
+                  <h2 className="mt-3 font-display text-3xl font-bold text-white md:text-4xl">IRNIX OS</h2>
+                  <p className="mt-4 text-sm leading-relaxed text-zinc-300">
+                    A Windows desktop customization and productivity layer built on top of Windows 10/11. IRNIX OS does not replace Windows, install a Linux distribution, or provide a separate operating-system image.
+                  </p>
+                  <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#22ff88]">/os check</code> for a read-only hardware preflight. Installation will remain unavailable until a real, integrity-verified Windows installer and account-bound coupon service are published.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+                    <h3 className="font-semibold text-white">IRNIX Shell</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Dock and taskbar, launcher, window layouts, workspaces, multi-monitor support, themes, wallpapers and widgets.</p>
+                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Planned module</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+                    <h3 className="font-semibold text-white">IRNIX TE</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Windhawk-based mod management with compatibility checks, logs, safe mode and rollback.</p>
+                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Integration planned</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+                    <h3 className="font-semibold text-white">IRNIX Rainmeter</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Manage Rainmeter skins, imports, activation, positioning, refresh and removal.</p>
+                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Integration planned</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+                    <h3 className="font-semibold text-white">IRNIX OS Hub</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Compatibility, profiles, backups, updates, permissions, audit logs and recovery controls.</p>
+                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Planned module</p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-8 border-t border-white/10 pt-6">
+                <h3 className="font-display text-lg font-semibold text-white">Initial compatibility targets</h3>
+                <div className="mt-3 grid gap-3 text-xs text-zinc-300 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Platform</span><strong className="mt-1 block text-white">Windows 10 / 11</strong></div>
+                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Architecture</span><strong className="mt-1 block text-white">64-bit x86</strong></div>
+                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Memory</span><strong className="mt-1 block text-white">4 GB minimum · 8 GB recommended</strong></div>
+                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">System drive</span><strong className="mt-1 block text-white">10 GB free space target</strong></div>
+                </div>
+                <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+                  No OS installer, versioned release, coupon redemption, or download is being advertised as available yet. The release page will be enabled only after signed artifacts, SHA-256 verification, backup/rollback, and server-side activation are implemented and tested.
+                </p>
+              </div>
+            </section>
+
             <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
               <div>
                 <h3 className="font-display text-lg font-semibold text-white">
