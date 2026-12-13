@@ -1,6 +1,12 @@
 name: Build & Publish IRNIX Terminal
 
 on:
+  pull_request:
+    paths:
+      - "cli/**"
+      - ".github/workflows/terminal-release.yml"
+      - "install.ps1"
+      - "README.md"
   push:
     branches: [main]
     paths:
@@ -14,7 +20,34 @@ permissions:
   contents: write
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: npm
+          cache-dependency-path: cli/package-lock.json
+
+      - name: Install, test and compile CLI (no release publishing on PR)
+        working-directory: cli
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'CLI npm ci failed' }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
+
   terminal:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - name: Checkout
