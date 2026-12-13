@@ -47,6 +47,7 @@ import {
   MAX_STATIC_BINARY_BYTES,
 } from './src/server/reAnalyzer.ts';
 import { registerActivationRoutes } from './src/server/activationRoutes.ts';
+import { registerOsCouponRoutes } from './src/server/osCoupons.ts';
 import defaultDeviceConnectorService from './src/server/deviceConnector.ts';
 import { createDeviceConnectorHub } from './src/server/deviceConnectorWs.ts';
 import { registerDeviceConnectorRoutes } from './src/server/deviceConnectorRoutes.ts';
@@ -60,7 +61,13 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'irnix-shut-ai', version: '2.0.0' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      service: 'irnix-shut-ai',
+      version: '2.0.0',
+      storage: db.getDatabaseStorageStatus(),
+    });
   });
 
   app.get('/api/bootstrap', (_req, res) => {
@@ -1044,6 +1051,7 @@ async function startServer() {
 
   /* -------- ONE-TIME PC ACTIVATION & DEVICE REGISTRATION -------- */
   registerActivationRoutes(app);
+  registerOsCouponRoutes(app, db.getDb());
 
   /* -------- IRNIX DEVICE CONNECTOR (CAPITAL <-> RIVALRI) & DISTRIBUTION -------- */
   const deviceConnectorHub = createDeviceConnectorHub(defaultDeviceConnectorService);

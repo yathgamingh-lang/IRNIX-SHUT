@@ -22,6 +22,23 @@ const DATA_DIR = configuredDataDir
   : path.resolve(process.cwd(), 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_PATH = path.join(DATA_DIR, 'irnix_shut.db');
+const persistentDataRequired = process.env.IRNIX_REQUIRE_PERSISTENT_DATA === 'true';
+
+function hasDedicatedDataMount(): boolean {
+  if (process.platform !== 'linux' || path.resolve(DATA_DIR) !== '/var/data') return false;
+  try {
+    return fs.statSync(DATA_DIR).dev !== fs.statSync('/').dev;
+  } catch {
+    return false;
+  }
+}
+
+if (persistentDataRequired && !hasDedicatedDataMount()) {
+  throw new Error(
+    'IRNIX requires its persistent data disk at /var/data, but no separate mounted disk was detected. ' +
+    'Attach the Render persistent disk before starting production to prevent database loss.'
+  );
+}
 
 const db = new DatabaseSync(DB_PATH);
 
@@ -972,6 +989,18 @@ export function deleteMcpServer(id: string) {
 
 export function getDb(): DatabaseSync {
   return db;
+}
+
+export function getDatabaseStorageStatus(): {
+  dataDirectoryConfigured: boolean;
+  persistentDataRequired: boolean;
+  persistentDataMountDetected: boolean;
+} {
+  return {
+    dataDirectoryConfigured: Boolean(configuredDataDir),
+    persistentDataRequired,
+    persistentDataMountDetected: hasDedicatedDataMount(),
+  };
 }
 
 export function getOrCreateInternalActivationSecret(targetDb: DatabaseSync = db): string {

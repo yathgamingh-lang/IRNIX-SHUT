@@ -1,51 +1,35 @@
-# IRNIX OS — Windows Edition (development)
+# IRNIX OS — Windows Edition (Genesis development)
 
-IRNIX OS is being developed here as a Windows-only desktop customization platform. It is **not** a bootable Linux distribution and does not replace Windows. The first milestone is a normal desktop application (IRNIX Control Center) that can later coordinate optional, reversible Windows integrations.
+IRNIX OS is a Windows-only desktop customization and productivity layer. It is not a bootable Linux distribution, does not replace Windows, and does not provide an OS image.
 
-## Product direction
+## Current working foundation
 
-- Windows 10/11 x64 compatibility check before installation.
-- Existing IRNIX terminal flow: `IRNIX` → `IRNIX LOGIN` → `OS`.
-- Website account sign-in (Google or email/password) issues one account-bound coupon.
-- The terminal installer validates the coupon with the IRNIX service before downloading/installing.
-- A desktop Control Center launches like a regular Windows app.
+- Electron-based Windows Control Center prototype.
+- Read-only Windows hardware preflight: OS build, architecture, CPU, logical cores, RAM, system-drive free space, GPU names, and administrator status.
+- Local settings storage for theme preference, dock preference, animation preference, workspace count, and wallpaper preference.
+- Local settings backup/restore with replacement recovery; this covers IRNIX preferences only, not Windows system files or registry state.
+- Read-only detection of common Windhawk and Rainmeter installation paths, with explicit buttons to launch an already-installed app; it does not install, enable, configure, or remove third-party mods or skins.
+- IPC is restricted to the packaged local UI. Renderer has no Node.js integration; context isolation, sandboxing, a restrictive Content Security Policy, and blocked popup navigation are enabled.
+- Pull request CI builds an unsigned development installer and stores it as a short-lived Actions artifact. It is not a public or production release.
 
-## Modules and intended scope
+## Current limitations
 
-- **IRNIX Shell:** desktop layout, launcher, dock/taskbar integration, workspaces, window management, themes, wallpapers and animation settings.
-- **IRNIX TE:** mod catalog/editor and Windows customization integration inspired by Windhawk.
-- **IRNIX Rainmeter:** manage the Rainmeter runtime, import user-provided skins, enable/disable skins and position widgets.
-- **IRNIX Hub:** themes, wallpapers, plugins, widgets and app shortcuts.
-- **Dashboard:** Home, Usage, Friends, Projects, Workspace, Analytics, Developer, Settings and About.
+The saved dock, animation, workspace, and wallpaper options are preferences only; this prototype does not replace the Windows taskbar, change Windows shell files, create virtual desktops, or install system modifications. IRNIX TE/Windhawk mod management and IRNIX Rainmeter skin management are not implemented; only read-only presence detection is available. The Hub catalog, signed installer, account login inside the desktop app, production coupon activation, Windows-level backup/rollback, and release updater are not yet available.
 
-The current prototype implements only the Control Center UI and navigation. It does not yet alter the Windows shell, install Windhawk/Rainmeter/Seelen UI, authenticate users, issue coupons, or download a production installer.
+The existing IRNIX terminal remains the entry point. `/os` runs the Windows compatibility workflow. `/os install` intentionally remains unavailable until a signed, SHA-256-verifiable installer release and production activation flow exist.
 
-## Legal and upstream integrations
-
-Do not copy upstream projects and merely rename their branding. Before bundling or modifying them, preserve their notices and comply with their licenses and source-offer obligations:
-- Seelen UI: AGPL-3.0.
-- Windhawk: GPL-3.0.
-- Rainmeter: GPL-2.0.
-
-Initial strategy: integrate supported upstream releases as separately identifiable optional components, then decide whether a source fork is necessary. Any fork must retain attribution and comply with its license. Third-party themes, plugins and skins need their own permission/license checks.
-
-## Build the prototype
-
-Requires Node.js LTS on Windows:
+## Build locally on Windows 10/11 x64
 
 ```powershell
-cd irnix-os\windows
+cd irnix-os/windows
 npm install
-npm start
 npm run dist
 ```
 
-The Windows package is built by GitHub Actions on pushes to this branch. It is a development build, not a signed production installer.
+The unsigned development installer is written to `dist/`.
 
-## Safety rules
+## Safety and upstream licensing
 
-- Never silently replace Explorer or the Windows shell.
-- Require explicit consent before installing drivers, shell extensions, mods or background services.
-- Create a restore point / backup before applying system-level changes where supported.
-- Provide a safe mode and one-click rollback for each system modification.
-- Coupon codes must be single-use, account-bound, expiring, and validated server-side; never hard-code coupon secrets in the client.
+No Windows Defender, UAC, Windows Update, or security service is disabled. System-level modifications must require explicit user approval and provide backup, audit logs, safe mode, and rollback before they are enabled.
+
+Do not copy upstream projects and merely rename their branding. Before bundling or modifying Windhawk, Rainmeter, Seelen UI, or other upstream projects, preserve their notices and comply with their licenses and source-offer obligations.

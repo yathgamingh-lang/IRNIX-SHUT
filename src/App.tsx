@@ -18,7 +18,10 @@ export default function App() {
     }
     return 'website';
   });
-  const [webPage, setWebPage] = useState<WebsitePage>('home');
+  const [webPage, setWebPage] = useState<WebsitePage>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('onekey') === '1') return 'onekey';
+    return 'home';
+  });
   const [studioTab, setStudioTab] = useState<StudioTab>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 

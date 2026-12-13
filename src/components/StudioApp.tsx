@@ -64,6 +64,7 @@ import {
 } from './studio/GovernanceViews';
 import { LiveIntelMediaView, McpManagerView } from './studio/IntelAndMcpViews';
 import { OverviewStage } from './studio/OverviewStage';
+import { OsCouponManagementView } from './studio/OsCouponManagementView';
 import {
   DistributionSettingsView,
   SmartCallControlView,
@@ -86,6 +87,7 @@ export type StudioTab =
   | 'plugins'
   | 'offline'
   | 'distribution'
+  | 'os-coupons'
   | 'settings';
 
 interface StudioAppProps {
@@ -466,6 +468,7 @@ export const StudioApp: React.FC<StudioAppProps> = ({
     { id: 'plugins', label: 'Plugins', icon: Puzzle },
     { id: 'offline', label: 'Offline AI', icon: WifiOff },
     { id: 'distribution', label: 'App Distribution', icon: PackageCheck },
+    { id: 'os-coupons', label: 'IRNIX OS Coupons', icon: PackageCheck },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -657,6 +660,9 @@ export const StudioApp: React.FC<StudioAppProps> = ({
 
           {activeTab === 'distribution' && (
             <DistributionSettingsView getFirebaseIdToken={getFirebaseIdToken} />
+          )}
+          {activeTab === 'os-coupons' && (
+            <OsCouponManagementView getFirebaseIdToken={getFirebaseIdToken} />
           )}
 
           {activeTab === 'agents' && (
