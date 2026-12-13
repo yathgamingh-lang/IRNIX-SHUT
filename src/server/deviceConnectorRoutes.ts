@@ -7,6 +7,8 @@ import defaultDeviceConnectorService, {
   type createDeviceConnectorService,
 } from './deviceConnector.ts';
 import type { createDeviceConnectorHub } from './deviceConnectorWs.ts';
+import { getDb } from './db.ts';
+import { getOsCouponRedemption, isOsCouponStorageConfigured } from './osCoupons.ts';
 
 function isLoopbackIp(ipRaw: string): boolean {
   const ip = ipRaw.replace(/^::ffff:/, '').trim();
@@ -146,6 +148,152 @@ export function registerDeviceConnectorRoutes(
     }
     return true;
   }
+
+  async function requireOneKeyEntitlement(req: Request, res: Response): Promise<ConnectorAuthUser | null> {
+    const user = await resolveConnectorUser(req);
+    if (!requireAuth(res, user)) return null;
+    if (user.via !== 'firebase' || !user.emailVerified) {
+      res.status(403).json({ error: 'ONEKEY requires a verified Firebase account.' });
+      return null;
+    }
+    if (!isOsCouponStorageConfigured()) {
+      res.status(503).json({ error: 'ONEKEY feature access is unavailable until durable production coupon storage is configured.' });
+      return null;
+    }
+    try {
+      const redemption = getOsCouponRedemption(getDb(), user.uid);
+      if (!redemption) {
+        res.status(403).json({ error: 'Redeem a valid ONEKEY promo code before using phone features.' });
+        return null;
+      }
+      return user;
+    } catch {
+      res.status(503).json({ error: 'ONEKEY entitlement storage is unavailable.' });
+      return null;
+    }
+  }
+
+  /* -------- ONEKEY PHONE FEATURE GATEWAY -------- */
+  app.get('/api/onekey/phone/devices', async (req, res) => {
+    const user = await requireOneKeyEntitlement(req, res);
+    if (!user) return;
+    const devices = service.listPairedDevices(user.uid).map((device) => ({
+      ...device,
+      liveWsConnected: hub.isDeviceConnectedWs(device.deviceId),
+    }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ devices });
+  });
+
+  app.post('/api/onekey/phone/devices/:id/command', async (req, res) => {
+    const user = await requireOneKeyEntitlement(req, res);
+    if (!user) return;
+    const device = service.getDevice(req.params.id);
+    if (!device || device.ownerUid !== user.uid || device.platform !== 'android') {
+      res.status(404).json({ error: 'Paired Android device not found.' });
+      return;
+    }
+    if (device.status !== 'paired') {
+      res.status(409).json({ error: 'Pair the Android RIVALRI device before using ONEKEY phone features.' });
+      return;
+    }
+
+    const commandText = typeof req.body?.commandText === 'string' ? req.body.commandText.slice(0, 500) : '';
+    const parsed = interpretMobileCommand(commandText);
+    const allowedActions = new Set([
+      'get_status',
+      'screen_start',
+      'screen_stop',
+      'open_app',
+      'accessibility_gesture',
+      'input_text',
+      'add_call_rule',
+    ]);
+    if (!allowedActions.has(parsed.actionType)) {
+      res.status(400).json({ error: 'This phone feature is not supported by the connected RIVALRI companion.' });
+      return;
+    }
+
+    if (parsed.actionType === 'add_call_rule') {
+      if (!parsed.params.phoneNumber) {
+        res.status(400).json({ error: 'Enter a valid phone number to create a call rule.' });
+        return;
+      }
+      const rule = service.createCallRule({
+        ownerUid: user.uid,
+        deviceId: device.deviceId,
+        phoneNumber: parsed.params.phoneNumber,
+        label: parsed.params.label || 'ONEKEY Smart Call Rule',
+        action: 'reject',
+        enabled: true,
+      });
+      const rules = service.listCallRules(user.uid, device.deviceId);
+      const synced = hub.broadcastToDevice(device.deviceId, { type: 'call_rules_sync', rules });
+      const missingRole = !device.permissions.callScreeningRole;
+      const record = service.createCommandRecord({
+        targetDeviceId: device.deviceId,
+        sourceDeviceId: null,
+        commandText,
+        actionType: 'add_call_rule',
+        params: parsed.params,
+        status: missingRole ? 'permission_required' : 'completed',
+        requiresPermission: 'callScreeningRole',
+        resultSummary: missingRole
+          ? 'Call rule saved, but Android Call Screening permission must be enabled in RIVALRI.'
+          : 'Call rule saved' + (synced ? ' and synced to the phone' : '; it will sync when the phone reconnects') + '.',
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ command: record, rule, device });
+      return;
+    }
+
+    if (parsed.requiresPermission && !device.permissions[parsed.requiresPermission]) {
+      res.status(412).json({
+        error: 'Enable the ' + parsed.requiresPermission + ' permission in IRNIX RIVALRI before using this feature.',
+        requiresPermission: parsed.requiresPermission,
+      });
+      return;
+    }
+
+    const live = hub.isDeviceConnectedWs(device.deviceId);
+    if (parsed.actionType === 'get_status' && !live) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        command: {
+          status: device.online ? 'completed' : 'failed',
+          resultSummary: device.batteryLevel !== null
+            ? 'Last reported telemetry: battery ' + device.batteryLevel + '%' + (device.isCharging ? ' (charging)' : '') + '; connection ' + device.connectionQuality + '.'
+            : 'No recent phone telemetry is available.',
+        },
+        device,
+      });
+      return;
+    }
+    if (!live) {
+      res.status(503).json({ error: 'Open IRNIX RIVALRI on the paired phone and reconnect it to use live phone controls.' });
+      return;
+    }
+
+    const queued = service.createCommandRecord({
+      targetDeviceId: device.deviceId,
+      sourceDeviceId: null,
+      commandText,
+      actionType: parsed.actionType,
+      params: parsed.params,
+      status: 'sent',
+      requiresPermission: parsed.requiresPermission,
+      resultSummary: 'ONEKEY command dispatched to the paired Android companion.',
+    });
+    const outcome = await hub.dispatchCommandToAndroid({
+      androidDeviceId: device.deviceId,
+      commandId: queued.id,
+      actionType: parsed.actionType,
+      params: parsed.params,
+    });
+    const command = service.updateCommandResult(queued.id, outcome.status, outcome.summary) || queued;
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(outcome.ok ? 200 : 502).json({ command, device: service.getDevice(device.deviceId) });
+  });
 
   /* -------- DEVICE REGISTRATION & LISTING -------- */
   app.post('/api/connector/devices/register', async (req, res) => {
