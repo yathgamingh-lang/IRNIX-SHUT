@@ -86,7 +86,7 @@ function registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, getWindow) 
     const id = assertModId(rawId);
     const cli = windhawkCli();
     if (!cli) throw new Error("Windhawk CLI was not found.");
-    const { stdout, stderr } = await run(cli, ["mod", "install", id], 180000);
+    const { stdout, stderr } = await run(cli, ["mod", "install", id, "--disabled"], 180000);
     return { ok: true, output: (stdout + "\n" + stderr).trim() };
   });
   ipcMain.handle("irnix-os:rainmeter-list", event => {
