@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { auth } from '../core/firebaseClient';
 import { ArrowRight, Copy, KeyRound, LockKeyhole, ShieldCheck, Smartphone, Usb } from 'lucide-react';
 
 const MODULES = [
@@ -13,14 +14,54 @@ const MODULES = [
 
 export const OneKeyPortal: React.FC = () => {
   const [promo, setPromo] = useState('');
-  const [message, setMessage] = useState('Hardware protocol verification is not enabled yet.');
+  const [message, setMessage] = useState('Sign in with your verified IRNIX account, then enter a one-time promo code.');
+  const [redeemed, setRedeemed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const submitPromo = async (event: React.FormEvent) => {
     event.preventDefault();
+    const user = auth.currentUser;
+    if (!user) {
+      setMessage('Please sign in to IRNIX Studio first, then return here to redeem your promo code.');
+      return;
+    }
+    if (!user.emailVerified) {
+      setMessage('Your account email must be verified before a promo code can be redeemed.');
+      return;
+    }
     setBusy(true);
-    setMessage('Access is not enabled yet. IRNIX must first identify and validate this USB device protocol.');
-    setBusy(false);
+    setMessage('Verifying your account and checking the promo code…');
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/os/coupons/redeem', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ code: promo.trim().toUpperCase() }),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        ok?: boolean;
+        reason?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.ok) {
+        const reason = data.reason === 'already_used' ? 'This promo code has already been used.'
+          : data.reason === 'account_already_redeemed' ? 'This IRNIX account has already redeemed a promo code.'
+          : data.reason === 'expired' ? 'This promo code has expired.'
+          : data.reason === 'revoked' ? 'This promo code has been revoked.'
+          : data.error || 'Promo code could not be verified.';
+        setMessage(reason);
+        return;
+      }
+      setRedeemed(true);
+      setMessage('Promo code redeemed for this verified account. Physical USB cryptographic verification is still pending, so hardware modules remain locked until the device protocol is validated.');
+    } catch {
+      setMessage('Could not contact the activation service. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -57,17 +98,17 @@ export const OneKeyPortal: React.FC = () => {
         <div className="rounded-2xl border border-white/10 bg-[#0b0e12] p-6">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-5 w-5 text-[#22ff88]" />
-            <h2 className="font-display text-lg font-semibold text-white">Hardware access</h2>
+            <h2 className="font-display text-lg font-semibold text-white">Promo code verification</h2>
           </div>
           <form onSubmit={submitPromo} className="mt-5 space-y-3">
             <label htmlFor="onekey-promo" className="block text-xs font-medium uppercase tracking-wider text-zinc-400">One-time device promo code</label>
-            <input id="onekey-promo" value={promo} onChange={(event) => setPromo(event.target.value.toUpperCase())} placeholder="IRNIX-XXXX-XXXX-XXXX" maxLength={40} className="w-full rounded-lg border border-white/15 bg-[#050607] px-4 py-3 font-mono text-sm text-white outline-none focus:border-[#22ff88]/60" />
-            <button type="submit" disabled={!promo.trim() || busy} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#22ff88] px-4 py-3 text-sm font-semibold text-[#050607] disabled:cursor-not-allowed disabled:opacity-40">
-              {busy ? 'Checking…' : 'Verify & Access'} <ArrowRight className="h-4 w-4" />
+            <input id="onekey-promo" value={promo} disabled={redeemed} onChange={(event) => setPromo(event.target.value.toUpperCase())} placeholder="IRNIX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxLength={40} className="w-full rounded-lg border border-white/15 bg-[#050607] px-4 py-3 font-mono text-sm text-white outline-none focus:border-[#22ff88]/60" />
+            <button type="submit" disabled={!promo.trim() || busy || redeemed} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#22ff88] px-4 py-3 text-sm font-semibold text-[#050607] disabled:cursor-not-allowed disabled:opacity-40">
+              {busy ? 'Checking…' : redeemed ? 'Promo Redeemed' : 'Verify Promo Code'} <ArrowRight className="h-4 w-4" />
             </button>
           </form>
           <p role="status" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-zinc-400">{message}</p>
-          <p className="mt-4 text-xs text-zinc-500">A copied code alone will never authorize another device. Final access requires a live cryptographic proof from the registered physical key.</p>
+          <p className="mt-4 text-xs text-zinc-500">Promo redemption is account-bound and one-time. It does not by itself authenticate the USB hardware; device-bound access stays locked until a genuine hardware challenge-response protocol is verified.</p>
         </div>
       </div>
 
