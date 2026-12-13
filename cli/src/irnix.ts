@@ -342,7 +342,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
     }
     if (command.startsWith('/inspect ') || command.startsWith('inspect ')) {
       try {
-        console.log(inspectBinaryFile(trimmed.replace(/^\\/?inspect\\s+/i, '').trim()));
+        console.log(inspectBinaryFile(trimmed.replace(/^\/?inspect\s+/i, '').trim()));
       } catch (err) {
         console.error(err instanceof Error ? err.message : err);
       }
@@ -351,7 +351,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
     }
     if (command.startsWith('/weather ') || command.startsWith('weather ')) {
       try {
-        const city = trimmed.replace(/^\\/?weather\\s+/i, '').trim() || 'London';
+        const city = trimmed.replace(/^\/?weather\s+/i, '').trim() || 'London';
         const res = await studioFetch<{ report: { location: string; condition: string; temperatureC: number; windKmh: number } }>(
           `/api/intel/weather?city=${encodeURIComponent(city)}`
         );
@@ -370,7 +370,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
           sources?: Array<{ title: string; url: string }>;
         }>('/api/intel/research', {
           method: 'POST',
-          body: JSON.stringify({ query: trimmed.replace(/^\\/?search\\s+/i, '').trim() }),
+          body: JSON.stringify({ query: trimmed.replace(/^\/?search\s+/i, '').trim() }),
         });
         console.log(`\n${res.answer || res.summary || 'No search results returned.'}\n`);
         if (res.sources?.length) {
@@ -411,7 +411,8 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
     }
     if (command.startsWith('/build ') || command.startsWith('build ')) {
       try {
-        const [, tpl, name, ...rest] = trimmed.split(' ');
+        const buildArgs = trimmed.replace(/^\/?build\s+/i, '').trim().split(/\s+/);
+        const [tpl, name, ...rest] = buildArgs;
         const res = await studioFetch<{ project: { id: string; files: Array<{ path: string }> } }>(
           '/api/builder/projects/generate',
           {
@@ -430,7 +431,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       try {
         const res = await studioFetch<{ agent: { name: string; role: string } }>('/api/custom-agents/generate', {
           method: 'POST',
-          body: JSON.stringify({ prompt: trimmed.replace(/^\\/?agent\\s+/i, '').trim() }),
+          body: JSON.stringify({ prompt: trimmed.replace(/^\/?agent\s+/i, '').trim() }),
         });
         console.log(`Created agent "${res.agent.name}" (${res.agent.role}).`);
       } catch (err) {
