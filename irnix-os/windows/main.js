@@ -34,9 +34,21 @@ function assertTrustedSender(event) {
 function readSettings() {
   try {
     const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE(), "utf8"));
-    return { ...DEFAULT_SETTINGS, ...Object.fromEntries(
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ...DEFAULT_SETTINGS };
+    const candidate = { ...DEFAULT_SETTINGS, ...Object.fromEntries(
       Object.entries(parsed).filter(([key]) => ALLOWED_SETTINGS.has(key))
     ) };
+    return {
+      theme: ["dark", "light", "system"].includes(candidate.theme) ? candidate.theme : DEFAULT_SETTINGS.theme,
+      dockEnabled: typeof candidate.dockEnabled === "boolean" ? candidate.dockEnabled : DEFAULT_SETTINGS.dockEnabled,
+      animationsEnabled: typeof candidate.animationsEnabled === "boolean" ? candidate.animationsEnabled : DEFAULT_SETTINGS.animationsEnabled,
+      workspaceCount: Number.isInteger(candidate.workspaceCount) && candidate.workspaceCount >= 1 && candidate.workspaceCount <= 8
+        ? candidate.workspaceCount : DEFAULT_SETTINGS.workspaceCount,
+      wallpaperMode: ["irnix-default", "windows-current"].includes(candidate.wallpaperMode)
+        ? candidate.wallpaperMode : DEFAULT_SETTINGS.wallpaperMode,
+      taskbarMode: ["windows-managed", "compact-preference"].includes(candidate.taskbarMode)
+        ? candidate.taskbarMode : DEFAULT_SETTINGS.taskbarMode
+    };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
