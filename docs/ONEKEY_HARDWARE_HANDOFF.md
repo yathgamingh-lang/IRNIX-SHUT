@@ -1,38 +1,45 @@
 # IRNIX ONEKEY hardware handoff
 
-## What is implemented in this branch
+## Intended flow
 
-- Website route: open IRNIX SHUT and select **ONEKEY**, or visit `/?onekey=1`.
-- Separate Android application source: `onekey-android/`.
-- Android USB Host enumeration: the app displays the connected USB device's VID/PID and basic descriptor strings.
-- The app opens the website only after Android currently enumerates at least one USB device, and rechecks USB presence when returning to the app.
-- Separate GitHub Actions workflow builds a debug discovery APK and SHA-256 artifact.
+1. Connect the modified IRNIX hardware to an Android phone over USB-C OTG.
+2. Use Termux + Termux:API to enumerate and request access to the USB device.
+3. Read its USB descriptors and identify the interface/protocol.
+4. Keep the website's ONEKEY portal as the user-facing activation and Hardware Tools interface.
+5. Validate a device-held cryptographic identity before issuing a one-device-one-key promo code.
 
-## What is deliberately not enabled yet
+There is **no separate ONEKEY APK** in this implementation. Termux is the Android-side USB bridge.
 
-This is a discovery build, not a production access key. It does not claim that USB VID/PID, product strings, or a serial number uniquely identify genuine hardware. It does not issue promo codes, redeem them, or unlock Hardware Tools. The portal explicitly reports activation as pending instead of generating fake credentials.
+## Termux setup
 
-The modified BeatO CURV board's exact controller, USB descriptors, interface classes, endpoints, and firmware are unknown. A genuine one-device-one-key implementation requires a device-held private key (ideally in a secure element) and server-side challenge-response verification. A copied promo code must be insufficient by itself.
-
-The website's current Render Free deployment has no durable SQLite disk. Do not persist entitlements in ephemeral memory or SQLite on that service. Production promo issuance must remain disabled until durable storage is available without violating the owner's no-paid-plan constraint.
-
-## Hardware information needed from the owner
-
-1. Connect the modified device to an Android phone using USB-C OTG.
-2. Install and open the ONEKEY discovery APK.
-3. Record the VID:PID and manufacturer/product strings displayed in the app.
-4. Send a screenshot of that screen and clear photos of both sides of the board, especially chip markings.
-5. Confirm whether the USB connection is detected as HID, CDC/serial, or another interface if Android/USB inspection tools report it.
-
-Do not send glucose readings or personal health information. Do not use the modified meter for medical decisions or glucose measurements.
-
-## Build and test
-
-The standalone app builds with JDK 17, Gradle 8.10.2, Android SDK platform 35:
+Install Termux and Termux:API from the same trusted distribution source, then run:
 
 ```bash
-cd onekey-android
-gradle :app:assembleDebug
+pkg update -y && pkg upgrade -y
+pkg install termux-api libusb clang -y
+termux-usb -l
 ```
 
-The APK from CI is a debug discovery build, not a signed production release.
+Connect the hardware and note the exact `/dev/bus/usb/BBB/DDD` path returned by `termux-usb -l`. Request permission with:
+
+```bash
+termux-usb -r /dev/bus/usb/BBB/DDD
+```
+
+Use `termux-usb -e ./usbprobe /dev/bus/usb/BBB/DDD` to pass the granted USB file descriptor to a libusb probe. Replace the path with the real path from the device list. Do not assume that a VID/PID, product string, or USB serial number is a secure hardware identity.
+
+## What is not implemented yet
+
+- The modified BeatO CURV board's exact controller, USB descriptors, interface classes, endpoints, and firmware are unknown.
+- The website portal does not issue promo codes or unlock Hardware Tools yet.
+- A genuine one-device-one-key implementation requires a device-held private key (ideally in a secure element), challenge-response verification, and a durable server-side registry.
+- The existing Render Free service has no persistent disk. Do not store device entitlements in ephemeral SQLite or memory, and do not enable promo issuance until durable storage is solved without violating the no-paid-plan requirement.
+
+## Hardware information needed
+
+After running the Termux probe, send:
+- The complete output showing VID:PID, manufacturer, product and serial (if exposed).
+- Clear photos of both sides of the modified board, especially chip markings.
+- Any interface/endpoint information from a follow-up USB inspection.
+
+Do not send glucose readings or personal health information. Do not use the modified meter for medical decisions or glucose measurements.
