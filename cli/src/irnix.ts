@@ -25,6 +25,7 @@ import { listMcpServers, probeHttpMcpServer, runMcpStdioServer, saveMcpServers }
 import { getDefaultPipePath, PairingCoordinator } from './pairing.js';
 import { inspectBinaryFile } from './peAnalyzer.js';
 import { runCliUpdate } from './updater.js';
+import { getOsCompatibilityReport } from './osCompatibility.js';
 
 const CLI_VERSION = '1.0.0';
 
@@ -82,7 +83,7 @@ Usage:
   irnix inspect <file>             Authorized static PE32/PE32+/ELF inspection
   irnix doctor                     Verify runtime, PATH, registration, and backend connectivity
   irnix config [key=val]           Inspect or update ~/.irnix-shut/config.json
-  irnix update                     Verify SHA-256 & update CLI cleanly with auto-rollback
+  /os [check|install]              Check Windows compatibility or install IRNIX OS\n  irnix update                     Verify SHA-256 & update CLI cleanly with auto-rollback
   irnix version                    Print CLI version
   irnix help                       Show this help message
 
@@ -292,17 +293,17 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed === 'exit' || trimmed === 'quit') {
+    if (trimmed === '/exit' || trimmed === '/quit') {
       await coordinator.stop();
       rl.close();
       return;
     }
-    if (trimmed === 'help' || trimmed === '/help') {
+    if (trimmed === '/help') {
       printHelp();
       rl.prompt();
       return;
     }
-    if (trimmed === 'status' || trimmed === '/status') {
+    if (trimmed === '/status') {
       console.log({
         version: CLI_VERSION,
         account: getSavedSession()?.email || null,
@@ -313,34 +314,34 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed === 'login' || trimmed === 'switch') {
+    if (trimmed === '/login' || trimmed === '/switch') {
       try {
-        session = await performInteractiveFirebaseLogin(trimmed === 'switch');
+        session = await performInteractiveFirebaseLogin(trimmed === '/switch');
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err));
       }
       rl.prompt();
       return;
     }
-    if (trimmed === 'logout') {
+    if (trimmed === '/logout') {
       clearSession();
       session = null;
       console.log('Signed out cleanly. Local session removed.');
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('inspect ')) {
+    if (trimmed.startsWith('/inspect ')) {
       try {
-        console.log(inspectBinaryFile(trimmed.slice(8).trim()));
+        console.log(inspectBinaryFile(trimmed.slice(9).trim()));
       } catch (err) {
         console.error(err instanceof Error ? err.message : err);
       }
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('weather ')) {
+    if (trimmed.startsWith('/weather ')) {
       try {
-        const city = trimmed.slice(8).trim() || 'London';
+        const city = trimmed.slice(9).trim() || 'London';
         const res = await studioFetch<{ report: { location: string; condition: string; temperatureC: number; windKmh: number } }>(
           `/api/intel/weather?city=${encodeURIComponent(city)}`
         );
@@ -351,7 +352,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('search ')) {
+    if (trimmed.startsWith('/search ')) {
       try {
         const res = await studioFetch<{
           answer?: string;
@@ -359,7 +360,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
           sources?: Array<{ title: string; url: string }>;
         }>('/api/intel/research', {
           method: 'POST',
-          body: JSON.stringify({ query: trimmed.slice(7).trim() }),
+          body: JSON.stringify({ query: trimmed.slice(8).trim() }),
         });
         console.log(`\n${res.answer || res.summary || 'No search results returned.'}\n`);
         if (res.sources?.length) {
@@ -369,6 +370,31 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
         }
       } catch (err) {
         console.error(err instanceof Error ? err.message : err);
+      }
+      rl.prompt();
+      return;
+    }
+    if (trimmed === '/os' || trimmed === '/os check' || trimmed === '/os install') {
+      try {
+        if (process.platform !== 'win32') {
+          console.log('IRNIX OS is a Windows-only product. Run this command from Windows 10/11 x64.');
+        } else {
+          const report = getOsCompatibilityReport();
+          console.log('\nIRNIX OS — Windows compatibility check');
+          console.log(`Platform: ${report.platform} ${report.release}`);
+          console.log(`Architecture: ${report.architecture}`);
+          console.log(`Memory: ${report.totalMemoryGb} GB`);
+          console.log(`Result: ${report.compatible ? 'BASE CHECK PASSED' : 'NOT COMPATIBLE'}`);
+          console.log(report.notes.map((note) => `  - ${note}`).join('\n'));
+          if (trimmed === '/os install') {
+            console.log('\nInstaller/release manifest is not published yet. No installer was downloaded or executed.');
+            console.log('The existing AI assistant and all normal messages remain available without a slash command.');
+          } else {
+            console.log('\nCompatibility pre-check only; full CPU/GPU/storage/dependency checks will run in the installer.');
+          }
+        }
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
       }
       rl.prompt();
       return;
