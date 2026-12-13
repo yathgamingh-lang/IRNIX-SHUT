@@ -83,7 +83,8 @@ Usage:
   irnix inspect <file>             Authorized static PE32/PE32+/ELF inspection
   irnix doctor                     Verify runtime, PATH, registration, and backend connectivity
   irnix config [key=val]           Inspect or update ~/.irnix-shut/config.json
-  os [check|install]                Check Windows compatibility or install IRNIX OS (interactive alias)\n  /os [check|install]              Check Windows compatibility or install IRNIX OS
+  os [check|install]                Check Windows compatibility or install IRNIX OS (interactive alias)
+  /os [check|install]              Check Windows compatibility or install IRNIX OS
   /agent <prompt>                 Create a custom AI agent
   /logout                         Sign out of the connected IRNIX account
   irnix update                     Verify SHA-256 & update CLI cleanly with auto-rollback
@@ -94,7 +95,8 @@ Interactive terminal commands (prefix with /):
   /login  /switch  /logout  /help  /status  /exit
   /inspect <file>  /weather <city>  /search <query>
   /build <template> <name> <spec>  /agent <prompt>  /os [check|install]
-  os [check|install] also works without /; legacy help/login/status/logout/weather/search/build/agent commands remain supported.\n  Any other ordinary message without / is sent to the connected IRNIX AI assistant.
+  os [check|install] also works without /; legacy help/login/status/logout/weather/search/build/agent commands remain supported.
+  Any other ordinary message without / is sent to the connected IRNIX AI assistant.
 
 First-Time PC Activation (CMD):
   agy <SESSION-CODE>               Verify session code from CMD to permanently register this PC
