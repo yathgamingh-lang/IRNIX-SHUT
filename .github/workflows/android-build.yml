@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -62,6 +62,17 @@ jobs:
           ANDROID_KEYSTORE_PATH="$KEYSTORE_PATH" gradle :app:assembleRelease --stacktrace
           rm -f "$KEYSTORE_PATH"
 
+      - name: Verify signed release APK signature
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$RELEASE_APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$RELEASE_APK"
+
       - name: Verify APKs and generate SHA-256 checksums
         shell: bash
         run: |
@@ -83,3 +94,11 @@ jobs:
           path: android-app/dist-apk/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish signed RIVALRI APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.ANDROID_KEYSTORE_BASE64 != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android-app/dist-apk/IRNIX-RIVALRI-release.apk
+            android-app/dist-apk/SHA256SUMS.txt
