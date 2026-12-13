@@ -266,7 +266,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
   let session = getSavedSession();
   if (!session && !opts.skipAuthPrompt && process.stdin.isTTY) {
     // Keep startup instant without blocking on browser popup unless user triggers `irnix login`
-    console.log('\x1b[2mTip: Run "login" anytime inside IRNIX to sync custom agents via Google Firebase.\x1b[0m');
+    console.log('\x1b[2mTip: Run "/login" anytime inside IRNIX to connect your Google Firebase account.\x1b[0m');
   }
 
   console.log(
@@ -289,21 +289,22 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
 
   rl.on('line', async (line) => {
     const trimmed = line.trim();
+    const command = trimmed.toLowerCase();
     if (!trimmed) {
       rl.prompt();
       return;
     }
-    if (trimmed === '/exit' || trimmed === '/quit') {
+    if (command === '/exit' || command === '/quit') {
       await coordinator.stop();
       rl.close();
       return;
     }
-    if (trimmed === '/help') {
+    if (command === '/help') {
       printHelp();
       rl.prompt();
       return;
     }
-    if (trimmed === '/status') {
+    if (command === '/status') {
       console.log({
         version: CLI_VERSION,
         account: getSavedSession()?.email || null,
@@ -314,23 +315,23 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed === '/login' || trimmed === '/switch') {
+    if (command === '/login' || command === '/switch') {
       try {
-        session = await performInteractiveFirebaseLogin(trimmed === '/switch');
+        session = await performInteractiveFirebaseLogin(command === '/switch');
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err));
       }
       rl.prompt();
       return;
     }
-    if (trimmed === '/logout') {
+    if (command === '/logout') {
       clearSession();
       session = null;
       console.log('Signed out cleanly. Local session removed.');
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('/inspect ')) {
+    if (command.startsWith('/inspect ')) {
       try {
         console.log(inspectBinaryFile(trimmed.slice(9).trim()));
       } catch (err) {
@@ -339,7 +340,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('/weather ')) {
+    if (command.startsWith('/weather ')) {
       try {
         const city = trimmed.slice(9).trim() || 'London';
         const res = await studioFetch<{ report: { location: string; condition: string; temperatureC: number; windKmh: number } }>(
@@ -352,7 +353,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('/search ')) {
+    if (command.startsWith('/search ')) {
       try {
         const res = await studioFetch<{
           answer?: string;
@@ -374,7 +375,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed === '/os' || trimmed === '/os check' || trimmed === '/os install') {
+    if (command === '/os' || command === '/os check' || command === '/os install') {
       try {
         if (process.platform !== 'win32') {
           console.log('IRNIX OS is a Windows-only product. Run this command from Windows 10/11 x64.');
@@ -386,7 +387,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
           console.log(`Memory: ${report.totalMemoryGb} GB`);
           console.log(`Result: ${report.compatible ? 'BASE CHECK PASSED' : 'NOT COMPATIBLE'}`);
           console.log(report.notes.map((note) => `  - ${note}`).join('\n'));
-          if (trimmed === '/os install') {
+          if (command === '/os install') {
             console.log('\nInstaller/release manifest is not published yet. No installer was downloaded or executed.');
             console.log('The existing AI assistant and all normal messages remain available without a slash command.');
           } else {
@@ -399,7 +400,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('/build ')) {
+    if (command.startsWith('/build ')) {
       try {
         const [, tpl, name, ...rest] = trimmed.split(' ');
         const res = await studioFetch<{ project: { id: string; files: Array<{ path: string }> } }>(
@@ -416,7 +417,7 @@ async function runInteractiveShell(opts: { enableLocalPair?: boolean; launchDesk
       rl.prompt();
       return;
     }
-    if (trimmed.startsWith('/agent ')) {
+    if (command.startsWith('/agent ')) {
       try {
         const res = await studioFetch<{ agent: { name: string; role: string } }>('/api/custom-agents/generate', {
           method: 'POST',
