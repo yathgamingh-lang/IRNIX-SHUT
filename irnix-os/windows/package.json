@@ -23,6 +23,7 @@
       "index.html",
       "styles.css",
       "renderer.js",
+      "preload.js",
       "package.json"
     ],
     "win": {
