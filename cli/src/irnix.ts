@@ -90,6 +90,12 @@ Usage:
   irnix version                    Print CLI version
   irnix help                       Show this help message
 
+Interactive terminal commands (prefix with /):
+  /login  /switch  /logout  /help  /status  /exit
+  /inspect <file>  /weather <city>  /search <query>
+  /build <template> <name> <spec>  /agent <prompt>  /os [check|install]
+  Any ordinary message without / is sent to the connected IRNIX AI assistant.
+
 First-Time PC Activation (CMD):
   agy <SESSION-CODE>               Verify session code from CMD to permanently register this PC
 `);
