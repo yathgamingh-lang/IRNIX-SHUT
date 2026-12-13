@@ -67,6 +67,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+          node --experimental-strip-types --test src/server/osCoupons.test.ts
 
   terminal:
     if: github.event_name != 'pull_request'
