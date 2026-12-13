@@ -11,6 +11,13 @@ interface OsCoupon {
   redeemedByEmail: string | null;
 }
 
+interface OsCouponRedemption {
+  id: string;
+  couponId: string;
+  email: string;
+  redeemedAt: string;
+}
+
 interface Props {
   getFirebaseIdToken: () => Promise<string | null>;
 }
@@ -23,6 +30,8 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [redemption, setRedemption] = useState<OsCouponRedemption | null>(null);
 
   const request = async (url: string, init?: RequestInit) => {
     const token = await getFirebaseIdToken();
@@ -35,12 +44,11 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
         ...(init?.headers || {}),
       },
     });
-    const data = await response.json() as { coupons?: OsCoupon[]; error?: string; note?: string };
+    const data = await response.json() as { coupons?: OsCoupon[]; error?: string; note?: string; redemption?: OsCouponRedemption | null };
     if (!response.ok) {
       if (response.status === 403) setAuthorized(false);
       throw new Error(data.error || `Request failed (HTTP ${response.status}).`);
     }
-    setAuthorized(true);
     return data;
   };
 
@@ -49,9 +57,20 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
     setError('');
     try {
       const data = await request('/api/admin/os/coupons');
+      setAuthorized(true);
       setCoupons(data.coupons || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (authorized === false) {
+        try {
+          const account = await request('/api/os/coupons/me');
+          setRedemption(account.redemption || null);
+          setError('');
+        } catch (accountErr) {
+          setError(accountErr instanceof Error ? accountErr.message : String(accountErr));
+        }
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -80,6 +99,23 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
     }
   };
 
+  const redeemCoupon = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await request('/api/os/coupons/redeem', {
+        method: 'POST',
+        body: JSON.stringify({ code: couponCode.trim().toUpperCase() }),
+      });
+      setRedemption(data.redemption || null);
+      setCouponCode('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const revokeCoupon = async (id: string) => {
     setLoading(true);
     setError('');
@@ -93,12 +129,33 @@ export const OsCouponManagementView: React.FC<Props> = ({ getFirebaseIdToken }) 
     }
   };
 
-  if (authorized === false) {
+  if (authorized !== true) {
     return (
-      <section className="mx-auto max-w-4xl rounded-xl border border-white/10 bg-[#0b0e12] p-8">
-        <p className="font-mono text-xs uppercase text-amber-300">Administrator access required</p>
-        <h1 className="mt-3 text-2xl font-bold text-white">IRNIX OS Coupon Dashboard</h1>
-        <p className="mt-3 text-sm text-zinc-400">This dashboard is restricted to the verified IRNIX administrator account.</p>
+      <section className="mx-auto max-w-3xl space-y-6 rounded-xl border border-white/10 bg-[#0b0e12] p-8">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-wider text-[#22ff88]">IRNIX OS · Entitlements</p>
+          <h1 className="mt-3 text-2xl font-bold text-white">Redeem your access coupon</h1>
+          <p className="mt-2 text-sm text-zinc-400">Sign in with a verified Firebase account. Each account can redeem one coupon, and each coupon can be used once.</p>
+        </div>
+        {redemption ? (
+          <div className="rounded-xl border border-[#22ff88]/30 bg-[#22ff88]/5 p-5">
+            <p className="text-sm font-semibold text-[#22ff88]">Coupon successfully redeemed</p>
+            <p className="mt-2 text-sm text-zinc-300">Account: {redemption.email}</p>
+            <p className="mt-1 text-xs text-zinc-500">Redeemed: {new Date(redemption.redeemedAt).toLocaleString()}</p>
+            <p className="mt-3 text-xs text-zinc-400">Your account entitlement is recorded. The IRNIX OS installer is still in development and is not available for installation yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <label className="block text-xs text-zinc-400">
+              One-time coupon code
+              <input value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} maxLength={40} autoComplete="off" placeholder="IRNIX-XXXX-XXXX-XXXX-XXXX-XXXX" className="mt-2 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-3 font-mono text-sm text-white" />
+            </label>
+            <button type="button" disabled={loading || !couponCode.trim()} onClick={() => void redeemCoupon()} className="rounded-lg bg-[#22ff88] px-5 py-2.5 text-sm font-semibold text-[#050607] disabled:opacity-50">
+              {loading ? 'Checking coupon…' : 'Redeem coupon'}
+            </button>
+          </div>
+        )}
+        {error && <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/5 p-3 text-sm text-rose-200">{error}</p>}
       </section>
     );
   }
