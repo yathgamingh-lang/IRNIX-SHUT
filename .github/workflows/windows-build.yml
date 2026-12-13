@@ -52,7 +52,7 @@ jobs:
           npm run lint
           npm run build
           npx eslint .
-          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
+          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/firebaseAuth.test.ts cli/src/cli.test.ts
 
       - name: Build IRNIX CAPITAL Windows Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
