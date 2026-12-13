@@ -159,4 +159,4 @@ test('IRNIX OS compatibility preflight is read-only and reports platform and har
     assert.ok(Number.isFinite(report.system.systemDriveFreeGb));
     assert.equal(typeof report.system.administrator, 'boolean');
   }
-});;
+});
