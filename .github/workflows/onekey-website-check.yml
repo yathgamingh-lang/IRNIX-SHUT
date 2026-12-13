@@ -31,5 +31,9 @@ jobs:
         run: npm install --no-package-lock --ignore-scripts
       - name: Build website
         run: npm run build
+      - name: Build CLI types required by server integration tests
+        run: |
+          npm ci --prefix cli
+          npm run build --prefix cli
       - name: TypeScript validation
         run: npm run lint
