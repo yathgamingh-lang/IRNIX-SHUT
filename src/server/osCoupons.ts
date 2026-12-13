@@ -265,8 +265,28 @@ function sendNoStore(res: Response): void {
   res.setHeader('Pragma', 'no-cache');
 }
 
+export function isOsCouponStorageConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Local development and tests may use an in-memory/local database. Production must
+  // explicitly opt in to the dedicated persistent mount before coupons are available.
+  return env.NODE_ENV !== 'production'
+    || (env.IRNIX_REQUIRE_PERSISTENT_DATA === 'true' && env.IRNIX_DATA_DIR === '/var/data');
+}
+
 export function registerOsCouponRoutes(app: Express, targetDb: DatabaseSync): void {
   initOsCouponSchema(targetDb);
+
+  const requirePersistentCouponStorage = (_req: Request, res: Response, next: (error?: unknown) => void) => {
+    if (!isOsCouponStorageConfigured()) {
+      sendNoStore(res);
+      res.status(503).json({
+        error: 'OS coupon activation is temporarily unavailable until persistent production storage is configured.',
+      });
+      return;
+    }
+    next();
+  };
+  app.use('/api/os/coupons', requirePersistentCouponStorage);
+  app.use('/api/admin/os/coupons', requirePersistentCouponStorage);
 
   app.post('/api/os/coupons/redeem', async (req, res) => {
     sendNoStore(res);
