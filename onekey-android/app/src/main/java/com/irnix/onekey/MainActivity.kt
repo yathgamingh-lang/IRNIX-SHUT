@@ -66,13 +66,13 @@ class MainActivity : Activity() {
         val usb = getSystemService(USB_SERVICE) as UsbManager
         val devices = usb.deviceList.values.toList()
         deviceStatus.text = if (devices.isEmpty()) {
-            "No USB device detected. Connect your BeatO Curve using a compatible USB-C OTG adapter.\\n\\n" +
+            "No USB device detected. Connect your BeatO Curve using a compatible USB-C OTG adapter.\n\n" +
                 "Android may ask you to choose IRNIX SHUT ONEKEY as the USB handler."
         } else {
-            "USB device(s) detected: ${devices.size}\\n\\n" +
+            "USB device(s) detected: ${devices.size}\n\n" +
                 devices.mapIndexed { index, device -> describeDevice(index + 1, device) }
-                    .joinToString("\\n\\n") +
-                "\\n\\nVID/PID are identification descriptors only. They do not prove device authenticity."
+                    .joinToString("\n\n") +
+                "\n\nVID/PID are identification descriptors only. They do not prove device authenticity."
         }
     }
 
@@ -83,9 +83,9 @@ class MainActivity : Activity() {
         val productName = device.productName?.takeIf { it.isNotBlank() }
         return buildString {
             append("$index. USB device")
-            append("\\nVID: $vendor  PID: $product")
-            manufacturer?.let { append("\\nManufacturer: $it") }
-            productName?.let { append("\\nProduct: $it") }
+            append("\nVID: $vendor  PID: $product")
+            manufacturer?.let { append("\nManufacturer: $it") }
+            productName?.let { append("\nProduct: $it") }
         }
     }
 
