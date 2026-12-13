@@ -27,8 +27,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "FIREBASE_API_KEY", "\\\"$firebaseApiKey\\\"")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "\\\"$firebaseProjectId\\\"")
+                buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+                buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
 
         vectorDrawables {
             useSupportLibrary = true
