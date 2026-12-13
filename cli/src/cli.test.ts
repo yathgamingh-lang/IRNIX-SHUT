@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { renderStartupBanner } from './logo.js';
+import { getOsCompatibilityReport } from './osCompatibility.js';
 import { createPairingCode, PairingCoordinator, sendPairingRequest } from './pairing.js';
 import { inspectBinaryBuffer, isDisallowedInspectionInput } from './peAnalyzer.js';
 import {
@@ -137,4 +138,14 @@ test('updater verifies SHA-256 digests cleanly and rolls back safely on failed v
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('IRNIX OS compatibility preflight is read-only and reports platform requirements', () => {
+  const report = getOsCompatibilityReport();
+  assert.equal(typeof report.platform, 'string');
+  assert.equal(typeof report.release, 'string');
+  assert.equal(typeof report.architecture, 'string');
+  assert.ok(report.totalMemoryGb > 0);
+  assert.equal(typeof report.compatible, 'boolean');
+  assert.ok(Array.isArray(report.notes));
 });
