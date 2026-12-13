@@ -86,9 +86,30 @@ async function renderIntegrationStatus(key) {
     );
     addMetric(
       "Integration status",
-      "Read-only detection only. IRNIX has not installed, changed, or activated any third-party modules.",
+      "IRNIX can detect and open an existing application. It does not install, configure, activate, or remove third-party mods or skins.",
       "NO SYSTEM CHANGES"
     );
+    if (item.installed) {
+      const launch = document.createElement("button");
+      launch.className = "quick-button";
+      launch.type = "button";
+      launch.textContent = key === "windhawk" ? "Open Windhawk" : "Open Rainmeter";
+      const launchStatus = document.createElement("p");
+      launchStatus.setAttribute("role", "status");
+      launch.addEventListener("click", async () => {
+        launch.disabled = true;
+        launchStatus.textContent = "Launching the detected application…";
+        try {
+          await window.irnixOS.launchIntegration(key);
+          launchStatus.textContent = "Launch request sent to Windows.";
+        } catch (error) {
+          launchStatus.textContent = error.message || String(error);
+        } finally {
+          launch.disabled = false;
+        }
+      });
+      actions.append(launch, launchStatus);
+    }
   } catch (error) {
     actions.replaceChildren(makeCard("Runtime detection unavailable", error.message || String(error), "ERROR"));
   }
