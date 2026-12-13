@@ -53,6 +53,18 @@ async function renderUsage() {
     addMetric("System drive", info.disk ? info.disk.freeGb + " GB free of " + info.disk.totalGb + " GB" : "Unavailable", "STORAGE");
     addMetric("Graphics", (info.gpu || []).join(", ") || "Not detected", "GPU");
     addMetric("Uptime", info.uptimeHours + " hours", "CURRENT SESSION");
+    const reportButton = document.createElement("button");
+    reportButton.className = "quick-button";
+    reportButton.textContent = "Export hardware compatibility report";
+    reportButton.addEventListener("click", async () => {
+      reportButton.disabled = true;
+      try {
+        const result = await window.irnixOS.exportHardwareReport();
+        addMetric("Hardware report", result.canceled ? "Export canceled." : "Saved to " + result.filePath, result.canceled ? "CANCELED" : "EXPORTED");
+      } catch (e) { addMetric("Hardware report", e.message || String(e), "ERROR"); }
+      finally { reportButton.disabled = false; }
+    });
+    actions.append(reportButton);
     const checks = document.createElement("div");
     checks.className = "action-card";
     const heading = document.createElement("b");
