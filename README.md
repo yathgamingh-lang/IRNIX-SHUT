@@ -5,7 +5,7 @@ IRNIX SHUT is the Windows/Android AI ecosystem source project. It contains the w
 ## Products
 - **IRNIX CAPITAL** — Windows desktop and command-line experience.
 - **IRNIX RIVALRI** — Android companion application.
-- **IRNIX ONEKEY** — separate Android-only USB-C hardware discovery and activation project (not part of RIVALRI).
+- **IRNIX ONEKEY** — website-based USB-C hardware access flow, using Termux on Android (no separate ONEKEY APK).
 
 ## Local development
 Requirements: Node.js 22.16+ and npm.
@@ -35,7 +35,7 @@ The included Render Blueprint is aligned to the existing Free service and does n
 
 ## IRNIX ONEKEY hardware access
 
-The website includes the ONEKEY activation portal at `/?onekey=1`. The separate Android USB discovery app lives in `onekey-android/` and has its own GitHub Actions APK workflow. The current discovery build reads USB VID/PID and descriptors only; it does not issue promo codes or unlock tools. Secure device-bound access requires inspection of the modified hardware protocol and durable server-side storage. See [`docs/ONEKEY_HARDWARE_HANDOFF.md`](docs/ONEKEY_HARDWARE_HANDOFF.md).
+The website includes the ONEKEY activation portal at `/?onekey=1`. Android hardware discovery is intended to run through Termux + Termux:API (`termux-usb`), not a separate ONEKEY APK. USB VID/PID and descriptors are discovery data only, not cryptographic proof of a unique device. Promo issuance and Hardware Tools access must wait for device-protocol verification and durable server-side storage. See [`docs/ONEKEY_HARDWARE_HANDOFF.md`](docs/ONEKEY_HARDWARE_HANDOFF.md).
 
 ## GitHub releases
 The Windows workflow builds desktop installers, CLI executables, checksums, and a source archive. GitHub Actions must have repository Contents read/write permissions. Push a `v*` tag after source is committed to publish a release.
