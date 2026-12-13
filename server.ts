@@ -48,6 +48,7 @@ import {
 } from './src/server/reAnalyzer.ts';
 import { registerActivationRoutes } from './src/server/activationRoutes.ts';
 import { registerOsCouponRoutes } from './src/server/osCoupons.ts';
+import { registerPostgresOsCouponRoutes } from './src/server/osCouponsPostgres.ts';
 import defaultDeviceConnectorService from './src/server/deviceConnector.ts';
 import { createDeviceConnectorHub } from './src/server/deviceConnectorWs.ts';
 import { registerDeviceConnectorRoutes } from './src/server/deviceConnectorRoutes.ts';
@@ -1051,7 +1052,8 @@ async function startServer() {
 
   /* -------- ONE-TIME PC ACTIVATION & DEVICE REGISTRATION -------- */
   registerActivationRoutes(app);
-  registerOsCouponRoutes(app, db.getDb());
+  if (process.env.DATABASE_URL) registerPostgresOsCouponRoutes(app);
+  else registerOsCouponRoutes(app, db.getDb());
 
   /* -------- IRNIX DEVICE CONNECTOR (CAPITAL <-> RIVALRI) & DISTRIBUTION -------- */
   const deviceConnectorHub = createDeviceConnectorHub(defaultDeviceConnectorService);
