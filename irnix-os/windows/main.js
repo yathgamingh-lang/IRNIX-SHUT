@@ -9,6 +9,7 @@ const execFileAsync = promisify(execFile);
 
 let mainWindow;
 const SETTINGS_FILE = () => path.join(app.getPath("userData"), "os-settings.json");
+const SETTINGS_BACKUP_FILE = () => path.join(app.getPath("userData"), "os-settings-backup.json");
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   dockEnabled: true,
@@ -58,6 +59,53 @@ function validateSettings(input) {
   fs.mkdirSync(path.dirname(SETTINGS_FILE()), { recursive: true });
   fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(current, null, 2), { encoding: "utf8", mode: 0o600 });
   return current;
+}
+
+function backupSettings() {
+  const snapshot = {
+    version: 1,
+    createdAt: new Date().toISOString(),
+    settings: readSettings()
+  };
+  const target = SETTINGS_BACKUP_FILE();
+  const temporary = target + ".tmp";
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(temporary, JSON.stringify(snapshot, null, 2), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(temporary, target);
+  return { ok: true, createdAt: snapshot.createdAt };
+}
+
+function restoreSettings() {
+  const snapshot = JSON.parse(fs.readFileSync(SETTINGS_BACKUP_FILE(), "utf8"));
+  if (!snapshot || snapshot.version !== 1 || !snapshot.settings || typeof snapshot.settings !== "object") {
+    throw new Error("No valid IRNIX settings backup is available.");
+  }
+  const settings = validateSettings(snapshot.settings);
+  return { ok: true, createdAt: snapshot.createdAt, settings };
+}
+
+function findInstalledExecutable(candidates) {
+  return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
+}
+
+function detectOptionalIntegrations() {
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const localAppData = process.env.LOCALAPPDATA || "";
+  const windhawk = findInstalledExecutable([
+    path.join(programFiles, "Windhawk", "Engine", "windhawk.exe"),
+    path.join(programFiles, "Windhawk", "windhawk.exe"),
+    path.join(localAppData, "Programs", "Windhawk", "windhawk.exe")
+  ]);
+  const rainmeter = findInstalledExecutable([
+    path.join(programFiles, "Rainmeter", "Rainmeter.exe"),
+    path.join(programFilesX86, "Rainmeter", "Rainmeter.exe"),
+    path.join(localAppData, "Rainmeter", "Rainmeter.exe")
+  ]);
+  return {
+    windhawk: { installed: Boolean(windhawk), executable: windhawk },
+    rainmeter: { installed: Boolean(rainmeter), executable: rainmeter }
+  };
 }
 
 async function collectWindowsFacts() {
@@ -129,7 +177,8 @@ function registerIpc() {
       ...facts,
       hostname: os.hostname(),
       uptimeHours: Number((os.uptime() / 3600).toFixed(1)),
-      usedRamGb: Number(((os.totalmem() - os.freemem()) / 1073741824).toFixed(1))
+      usedRamGb: Number(((os.totalmem() - os.freemem()) / 1073741824).toFixed(1)),
+      integrations: detectOptionalIntegrations()
     };
   });
   ipcMain.handle("irnix-os:get-settings", event => {
@@ -139,6 +188,14 @@ function registerIpc() {
   ipcMain.handle("irnix-os:save-settings", (event, settings) => {
     assertTrustedSender(event);
     return validateSettings(settings);
+  });
+  ipcMain.handle("irnix-os:backup-settings", event => {
+    assertTrustedSender(event);
+    return backupSettings();
+  });
+  ipcMain.handle("irnix-os:restore-settings", event => {
+    assertTrustedSender(event);
+    return restoreSettings();
   });
 }
 
