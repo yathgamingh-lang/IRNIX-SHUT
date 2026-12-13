@@ -102,7 +102,7 @@ export const OneKeyPortal: React.FC = () => {
           </div>
           <form onSubmit={submitPromo} className="mt-5 space-y-3">
             <label htmlFor="onekey-promo" className="block text-xs font-medium uppercase tracking-wider text-zinc-400">One-time device promo code</label>
-            <input id="onekey-promo" value={promo} disabled={redeemed} onChange={(event) => setPromo(event.target.value.toUpperCase())} placeholder="IRNIX-XXXX-XXXX-XXXX" maxLength={40} className="w-full rounded-lg border border-white/15 bg-[#050607] px-4 py-3 font-mono text-sm text-white outline-none focus:border-[#22ff88]/60" />
+            <input id="onekey-promo" value={promo} disabled={redeemed} onChange={(event) => setPromo(event.target.value.toUpperCase())} placeholder="IRNIX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxLength={40} className="w-full rounded-lg border border-white/15 bg-[#050607] px-4 py-3 font-mono text-sm text-white outline-none focus:border-[#22ff88]/60" />
             <button type="submit" disabled={!promo.trim() || busy || redeemed} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#22ff88] px-4 py-3 text-sm font-semibold text-[#050607] disabled:cursor-not-allowed disabled:opacity-40">
               {busy ? 'Checking…' : redeemed ? 'Promo Redeemed' : 'Verify Promo Code'} <ArrowRight className="h-4 w-4" />
             </button>
