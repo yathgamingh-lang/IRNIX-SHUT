@@ -34,6 +34,12 @@ test('OS coupons are stored as hashes and can be redeemed once by one Firebase U
     const secondForSameUser = redeemOsCoupon(db, 'firebase-uid-1', 'user@example.com', 'IRNIX-0000-0000-0000-0000-0000-0000');
     assert.deepEqual(secondForSameUser, { ok: false, reason: 'account_already_redeemed' });
     assert.equal(listOsCoupons(db).length, 1);
+    assert.throws(
+      () => db.prepare(
+        'INSERT INTO os_coupon_redemptions (id, coupon_id, uid, email, redeemed_at) VALUES (?, ?, ?, ?, ?)'
+      ).run('orphan-redemption', 'missing-coupon', 'orphan-uid', 'orphan@example.com', new Date().toISOString()),
+      /FOREIGN KEY constraint failed/
+    );
   } finally {
     db.close();
   }
