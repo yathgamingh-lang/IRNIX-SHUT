@@ -20,7 +20,7 @@ test('OS coupons are stored as hashes and can be redeemed once by one Firebase U
   const db = makeDb();
   try {
     const [coupon] = createOsCoupons(db, 1, null, 'test-admin');
-    assert.match(coupon.code, /^IRNIX-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
+    assert.match(coupon.code, /^IRNIX-(?:[A-F0-9]{4}-){5}[A-F0-9]{4}$/);
     const stored = db.prepare('SELECT code_hash FROM os_coupons WHERE id = ?').get(coupon.id) as { code_hash: string };
     assert.notEqual(stored.code_hash, coupon.code);
     assert.equal(stored.code_hash.length, 64);
