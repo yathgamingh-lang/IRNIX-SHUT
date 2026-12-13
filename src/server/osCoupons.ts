@@ -14,6 +14,7 @@ export interface CouponRedemption {
 }
 
 export function initOsCouponSchema(targetDb: DatabaseSync): void {
+  targetDb.exec('PRAGMA foreign_keys = ON');
   targetDb.exec(`
     CREATE TABLE IF NOT EXISTS os_coupons (
       id TEXT PRIMARY KEY,
