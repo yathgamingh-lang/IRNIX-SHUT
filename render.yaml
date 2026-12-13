@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: irnix-shut
+    name: IRNIX-SHUT
     runtime: docker
     plan: starter
     region: virginia
