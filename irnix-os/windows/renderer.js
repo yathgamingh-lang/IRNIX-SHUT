@@ -69,6 +69,31 @@ async function renderUsage() {
   }
 }
 
+async function renderIntegrationStatus(key) {
+  actions.replaceChildren(makeCard("Runtime detection", "Checking known local installation paths…", "LOADING"));
+  try {
+    const info = await window.irnixOS.getSystemInfo();
+    const item = info.integrations && info.integrations[key];
+    actions.replaceChildren();
+    if (!item) {
+      addMetric("Runtime status", "Detection is unavailable on this platform.", "UNAVAILABLE");
+      return;
+    }
+    addMetric(
+      key === "windhawk" ? "Windhawk runtime" : "Rainmeter runtime",
+      item.installed ? "Detected: " + item.executable : "Not detected in standard installation paths.",
+      item.installed ? "FOUND" : "NOT INSTALLED"
+    );
+    addMetric(
+      "Integration status",
+      "Read-only detection only. IRNIX has not installed, changed, or activated any third-party modules.",
+      "NO SYSTEM CHANGES"
+    );
+  } catch (error) {
+    actions.replaceChildren(makeCard("Runtime detection unavailable", error.message || String(error), "ERROR"));
+  }
+}
+
 async function renderSettings() {
   actions.replaceChildren(makeCard("Local preferences", "Loading saved preferences…", "LOADING"));
   try {
@@ -123,6 +148,16 @@ async function renderSettings() {
     save.className = "quick-button";
     save.type = "button";
     save.textContent = "Save preferences";
+    const backup = document.createElement("button");
+    backup.className = "quick-button";
+    backup.type = "button";
+    backup.textContent = "Create preferences backup";
+    const restore = document.createElement("button");
+    restore.className = "quick-button";
+    restore.type = "button";
+    restore.textContent = "Restore preferences backup";
+    const backupNote = document.createElement("p");
+    backupNote.textContent = "Backup and restore cover IRNIX app preferences only; they do not modify or restore Windows registry, system files, drivers, or third-party mods.";
     const status = document.createElement("p");
     status.setAttribute("role", "status");
     save.addEventListener("click", async () => {
@@ -143,7 +178,36 @@ async function renderSettings() {
         save.disabled = false;
       }
     });
-    form.append(themeLabel, dockLabel, animationLabel, workspaceLabel, wallpaperLabel, save, status);
+    backup.addEventListener("click", async () => {
+      backup.disabled = true;
+      status.textContent = "Creating local preferences backup…";
+      try {
+        const result = await window.irnixOS.backupSettings();
+        status.textContent = "Preferences backup saved locally at " + result.createdAt + ".";
+      } catch (error) {
+        status.textContent = error.message || String(error);
+      } finally {
+        backup.disabled = false;
+      }
+    });
+    restore.addEventListener("click", async () => {
+      restore.disabled = true;
+      status.textContent = "Restoring local preferences…";
+      try {
+        const result = await window.irnixOS.restoreSettings();
+        theme.value = result.settings.theme;
+        dock.checked = result.settings.dockEnabled;
+        animations.checked = result.settings.animationsEnabled;
+        workspaces.value = String(result.settings.workspaceCount);
+        wallpaper.value = result.settings.wallpaperMode;
+        status.textContent = "Preferences restored from backup created at " + result.createdAt + ".";
+      } catch (error) {
+        status.textContent = error.message || String(error);
+      } finally {
+        restore.disabled = false;
+      }
+    });
+    form.append(themeLabel, dockLabel, animationLabel, workspaceLabel, wallpaperLabel, save, backup, restore, backupNote, status);
     actions.append(form);
   } catch (error) {
     actions.replaceChildren(makeCard("Settings unavailable", error.message || String(error), "ERROR"));
@@ -166,6 +230,8 @@ async function showPage(page) {
   subtitle.textContent = "IRNIX OS • Windows Edition";
   actions.replaceChildren();
   if (page === "Usage" || page === "Analytics") return renderUsage();
+  if (page === "IRNIX TE") return renderIntegrationStatus("windhawk");
+  if (page === "IRNIX Rainmeter") return renderIntegrationStatus("rainmeter");
   if (page === "Settings" || page === "IRNIX Shell" || page === "Workspace") return renderSettings();
   features.forEach(feature => actions.append(makeCard(feature, "This module is not active in the current Genesis prototype.", "PLANNED")));
 }
