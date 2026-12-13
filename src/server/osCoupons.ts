@@ -42,8 +42,9 @@ function hashCouponCode(code: string): string {
 }
 
 function makeCouponCode(): string {
-  const raw = crypto.randomBytes(6).toString('hex').toUpperCase();
-  return `IRNIX-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+  const raw = crypto.randomBytes(12).toString('hex').toUpperCase();
+  const groups = raw.match(/.{1,4}/g) || [];
+  return `IRNIX-${groups.join('-')}`;
 }
 
 export function createOsCoupons(
@@ -92,7 +93,7 @@ export function redeemOsCoupon(
 ): { ok: true; redemption: CouponRedemption } | { ok: false; reason: CouponFailure } {
   initOsCouponSchema(targetDb);
   const normalized = code.trim().toUpperCase();
-  if (!/^IRNIX-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(normalized)) {
+  if (!/^IRNIX-(?:[A-F0-9]{4}-){5}[A-F0-9]{4}$/.test(normalized)) {
     return { ok: false, reason: 'invalid' };
   }
 
