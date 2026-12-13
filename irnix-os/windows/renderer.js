@@ -300,6 +300,49 @@ async function renderSettings() {
         restore.disabled = false;
       }
     });
+    const backupTargets = document.createElement("select");
+    backupTargets.setAttribute("aria-label", "External backup drive");
+    const scanTargets = document.createElement("button");
+    scanTargets.className = "quick-button";
+    scanTargets.textContent = "Find external NTFS drives";
+    const fullBackup = document.createElement("button");
+    fullBackup.className = "quick-button";
+    fullBackup.textContent = "Create full Windows system image";
+    const recoverySettings = document.createElement("button");
+    recoverySettings.className = "quick-button";
+    recoverySettings.textContent = "Open Windows Recovery settings";
+    scanTargets.addEventListener("click", async () => {
+      scanTargets.disabled = true;
+      status.textContent = "Scanning NTFS drives on separate physical disks…";
+      try {
+        const targets = await window.irnixOS.getBackupTargets();
+        backupTargets.replaceChildren();
+        targets.forEach(t => {
+          const option = document.createElement("option");
+          option.value = t.drive;
+          option.textContent = t.drive + ": " + (t.label || "Local volume") + " • " + t.freeGb + " GB free";
+          backupTargets.append(option);
+        });
+        status.textContent = targets.length ? "Select a separate physical NTFS drive for the system image." : "No eligible separate NTFS backup drive was found.";
+      } catch (e) { status.textContent = e.message || String(e); }
+      finally { scanTargets.disabled = false; }
+    });
+    fullBackup.addEventListener("click", async () => {
+      const drive = backupTargets.value;
+      if (!drive) { status.textContent = "Scan and select an external NTFS drive first."; return; }
+      if (!confirm("Create a full Windows system image on " + drive + ":? This can take a long time, requires Administrator privileges, and writes a WindowsImageBackup folder to that drive.")) return;
+      fullBackup.disabled = true;
+      status.textContent = "Starting wbadmin system image backup… Keep the PC powered on.";
+      try {
+        const result = await window.irnixOS.createFullImageBackup(drive);
+        status.textContent = result.output || "System image backup command completed.";
+      } catch (e) { status.textContent = e.message || String(e); }
+      finally { fullBackup.disabled = false; }
+    });
+    recoverySettings.addEventListener("click", async () => {
+      try { await window.irnixOS.openRecoverySettings(); status.textContent = "Windows Recovery settings opened. Use Advanced startup / System Image Recovery to restore a system image."; }
+      catch (e) { status.textContent = e.message || String(e); }
+    });
     const restorePoint = document.createElement("button");
     restorePoint.className = "quick-button";
     restorePoint.textContent = "Create Windows restore point";
@@ -344,7 +387,7 @@ async function renderSettings() {
     colors.className = "quick-button";
     colors.textContent = "Open Windows Colors";
     colors.addEventListener("click", async () => { try { await window.irnixOS.openPersonalization("colors"); } catch (e) { status.textContent = e.message || String(e); } });
-    form.append(restorePoint, openRestore, personalization, applyTheme, restoreTheme, colors);
+    form.append(scanTargets, backupTargets, fullBackup, recoverySettings, restorePoint, openRestore, personalization, applyTheme, restoreTheme, colors);
     form.append(themeLabel, dockLabel, animationLabel, workspaceLabel, wallpaperLabel, save, backup, restore, backupNote, status);
     actions.append(form);
   } catch (error) {

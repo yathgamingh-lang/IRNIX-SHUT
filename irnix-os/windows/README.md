@@ -50,3 +50,6 @@ The Windows CI can sign the installer only when repository secrets `WINDOWS_CERT
 ## Backup and recovery boundary
 
 The existing preferences backup remains an IRNIX settings backup, not a full Windows image. The added System Restore integration can create a Windows restore point and open Windows' own restore workflow, but it is not a substitute for a tested full-volume/system-image backup to a separate physical drive. A production full-image backup/restore flow must be tested on the target PC and must never silently overwrite user data.
+
+
+- Full Windows image backup: lists NTFS volumes on a separate physical disk and invokes Windows `wbadmin` to back up the system volume plus all critical volumes. It requires an elevated IRNIX OS process, an eligible external disk, and sufficient free space. Restore is performed through Windows Recovery Environment / System Image Recovery; the desktop app does not attempt to overwrite the running OS.

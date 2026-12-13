@@ -154,6 +154,29 @@ function registerWindowsIntegrationIpc(ipcMain, assertTrustedSender, getWindow) 
     await run("reg.exe", ["import", backup], 15000);
     return { ok: true, message: "Previous Windows personalization registry values restored." };
   });
+  ipcMain.handle("irnix-os:backup-targets", async event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") return [];
+    const script = "$systemDrive=$env:SystemDrive.TrimEnd(':'); $systemDisk=(Get-Partition -DriveLetter $systemDrive | Select-Object -First 1).DiskNumber; $items=@(Get-Volume | Where-Object { $_.DriveLetter -and $_.FileSystem -eq 'NTFS' } | ForEach-Object { $p=Get-Partition -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { [pscustomobject]@{drive=[string]$_.DriveLetter; label=[string]$_.FileSystemLabel; diskNumber=[int]$p.DiskNumber; freeGb=[math]::Round($_.SizeRemaining/1GB,1); totalGb=[math]::Round($_.Size/1GB,1); isSystemDisk=($p.DiskNumber -eq $systemDisk)} } }); $items | ConvertTo-Json -Compress";
+    const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 20000);
+    const parsed = JSON.parse(stdout.trim() || "[]");
+    return (Array.isArray(parsed) ? parsed : [parsed]).filter(x => x && /^[D-Z]$/.test(x.drive) && !x.isSystemDisk);
+  });
+  ipcMain.handle("irnix-os:full-image-backup", async (event, drive) => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows only.");
+    if (typeof drive !== "string" || !/^[D-Z]$/.test(drive)) throw new Error("Choose a valid non-system drive letter.");
+    const script = "$d='" + drive + "'; $systemDrive=$env:SystemDrive.TrimEnd(':'); $systemDisk=(Get-Partition -DriveLetter $systemDrive).DiskNumber; $v=Get-Volume -DriveLetter $d -ErrorAction Stop; $p=Get-Partition -DriveLetter $d -ErrorAction Stop | Select-Object -First 1; if ($p.DiskNumber -eq $systemDisk) { throw 'Backup target must be on a different physical disk from Windows.' }; if ($v.FileSystem -ne 'NTFS') { throw 'Backup target must be formatted as NTFS.' }; $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent()); if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run IRNIX OS as Administrator to create a full system image.' }; & wbadmin.exe start backup ('-backupTarget:' + $d + ':') '-include:C:' '-allCritical' '-quiet'; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
+    const { stdout, stderr } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 6 * 60 * 60 * 1000);
+    return { ok: true, output: (stdout + "\n" + stderr).trim(), target: drive + ":" };
+  });
+  ipcMain.handle("irnix-os:open-recovery-settings", event => {
+    assertTrustedSender(event);
+    if (process.platform !== "win32") throw new Error("Windows only.");
+    const child = execFile("explorer.exe", ["ms-settings:recovery"], { windowsHide: false, detached: true, stdio: "ignore" });
+    child.unref();
+    return { ok: true };
+  });
   ipcMain.handle("irnix-os:open-personalization", (event, page) => {
     assertTrustedSender(event);
     const targets = { personalization: "ms-settings:personalization", colors: "ms-settings:colors", background: "ms-settings:personalization-background" };

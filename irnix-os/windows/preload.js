@@ -17,5 +17,8 @@ contextBridge.exposeInMainWorld("irnixOS", Object.freeze({
   openSystemRestore: () => ipcRenderer.invoke("irnix-os:open-system-restore"),
   openPersonalization: page => ipcRenderer.invoke("irnix-os:open-personalization", page),
   applyWindowsTheme: theme => ipcRenderer.invoke("irnix-os:apply-windows-theme", theme),
-  restoreWindowsTheme: () => ipcRenderer.invoke("irnix-os:restore-windows-theme")
+  restoreWindowsTheme: () => ipcRenderer.invoke("irnix-os:restore-windows-theme"),
+  getBackupTargets: () => ipcRenderer.invoke("irnix-os:backup-targets"),
+  createFullImageBackup: drive => ipcRenderer.invoke("irnix-os:full-image-backup", drive),
+  openRecoverySettings: () => ipcRenderer.invoke("irnix-os:open-recovery-settings")
 }));
