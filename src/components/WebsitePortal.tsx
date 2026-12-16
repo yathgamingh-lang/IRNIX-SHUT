@@ -169,7 +169,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
   const navLinkClass = (page: WebsitePage) =>
     `whitespace-nowrap shrink-0 text-sm font-medium transition-colors ${
       activePage === page
-        ? 'text-[#22ff88]'
+        ? 'text-[#C6A052]'
         : 'text-zinc-300 hover:text-white'
     }`;
 
@@ -187,7 +187,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
           <button
             type="button"
             onClick={() => handleNav('home')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-[#22ff88]"
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-[#C6A052]"
           >
             <BrandLogo size={28} />
             <span className="font-display text-lg font-bold tracking-tight text-white">
@@ -220,15 +220,15 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <button
               type="button"
               onClick={() => onLaunchStudio('connector')}
-              className="hidden whitespace-nowrap shrink-0 rounded-lg border border-white/15 bg-[#0b0e12] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#22ff88]/50 hover:text-[#22ff88] lg:inline-flex lg:items-center lg:gap-1.5"
+              className="hidden whitespace-nowrap shrink-0 rounded-lg border border-white/15 bg-[#0b0e12] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C6A052]/50 hover:text-[#C6A052] lg:inline-flex lg:items-center lg:gap-1.5"
             >
-              <Smartphone className="h-3.5 w-3.5 text-[#22ff88]" />
+              <Smartphone className="h-3.5 w-3.5 text-[#C6A052]" />
               <span>Device Connector</span>
             </button>
             <button
               type="button"
               onClick={() => onLaunchStudio('overview')}
-              className="hidden whitespace-nowrap shrink-0 rounded-lg bg-[#22ff88] px-4 py-2 text-xs font-semibold text-[#050607] transition-all hover:brightness-110 sm:inline-flex sm:items-center sm:gap-2"
+              className="hidden whitespace-nowrap shrink-0 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#050607] transition-all hover:brightness-110 sm:inline-flex sm:items-center sm:gap-2"
             >
               <span>Open Studio</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -252,7 +252,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   key={p}
                   type="button"
                   onClick={() => handleNav(p)}
-                  className="py-1 text-left text-sm font-medium capitalize text-zinc-200 hover:text-[#22ff88]"
+                  className="py-1 text-left text-sm font-medium capitalize text-zinc-200 hover:text-[#C6A052]"
                 >
                   {p === 'docs' ? 'Documentation' : p === 'features' ? 'Ecosystem' : p === 'onekey' ? 'IRNIX ONEKEY' : p}
                 </button>
@@ -260,7 +260,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               <button
                 type="button"
                 onClick={() => onLaunchStudio('overview')}
-                className="mt-2 rounded-lg bg-[#22ff88] px-4 py-2.5 text-center text-sm font-semibold text-[#050607]"
+                className="mt-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-center text-sm font-semibold text-[#050607]"
               >
                 Open Studio
               </button>
@@ -276,7 +276,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <section className="irnix-grid-bg relative overflow-hidden border-b border-white/10">
               <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
                 <div className="lg:col-span-6">
-                  <p className="font-mono text-xs font-medium tracking-wider uppercase text-[#22ff88]">
+                  <p className="font-mono text-xs font-medium tracking-wider uppercase text-[#C6A052]">
                     IRNIX AI ECOSYSTEM · WINDOWS PC + ANDROID MOBILE
                   </p>
                   <h1
@@ -293,7 +293,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2.5 rounded-lg bg-[#22ff88] px-6 py-3 text-sm font-semibold text-[#050607] transition-all hover:brightness-110"
+                      className="inline-flex items-center gap-2.5 rounded-lg bg-[#C6A052] px-6 py-3 text-sm font-semibold text-[#050607] transition-all hover:brightness-110"
                     >
                       <Download className="h-4 w-4" />
                       <span>Download CAPITAL &amp; RIVALRI</span>
@@ -301,7 +301,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <button
                       type="button"
                       onClick={() => onLaunchStudio('overview')}
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0b0e12] px-5 py-3 text-sm font-medium text-zinc-100 transition-colors hover:border-[#22ff88]/50 hover:text-[#22ff88]"
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0b0e12] px-5 py-3 text-sm font-medium text-zinc-100 transition-colors hover:border-[#C6A052]/50 hover:text-[#C6A052]"
                     >
                       <span>Launch Command Studio</span>
                       <ArrowRight className="h-4 w-4" />
@@ -324,7 +324,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       <div className="font-mono text-xs text-zinc-300">
                         <span className="text-white">IRNIX NEURAL-CORE</span>
                         <span className="mx-2 text-zinc-600">/</span>
-                        <span className="text-[#22ff88]">LIVE CANVAS ENGINE</span>
+                        <span className="text-[#C6A052]">LIVE CANVAS ENGINE</span>
                       </div>
                       <span className="font-mono text-[11px] uppercase text-zinc-400">
                         {previewCoreState}
@@ -349,7 +349,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                               previewCoreState === st
                                 ? st === 'error'
                                   ? 'border-[#e11d48]/70 bg-[#e11d48]/20 text-rose-200'
-                                  : 'border-[#22ff88]/50 bg-[#22ff88]/15 text-[#22ff88]'
+                                  : 'border-[#C6A052]/50 bg-[#C6A052]/15 text-[#C6A052]'
                                 : 'border-white/10 bg-[#0b0e12] text-zinc-400 hover:text-white'
                             }`}
                           >
@@ -366,7 +366,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       <button
                         type="button"
                         onClick={() => onLaunchStudio('connector')}
-                        className="whitespace-nowrap rounded-md border border-[#22ff88]/35 bg-[#22ff88]/10 px-3 py-1.5 text-xs font-semibold text-[#22ff88] hover:bg-[#22ff88]/20"
+                        className="whitespace-nowrap rounded-md border border-[#C6A052]/35 bg-[#C6A052]/10 px-3 py-1.5 text-xs font-semibold text-[#C6A052] hover:bg-[#C6A052]/20"
                       >
                         Pair Devices
                       </button>
@@ -379,7 +379,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             {/* Two Official Products Split Showcase */}
             <section className="mx-auto max-w-7xl px-6 py-20">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">
+                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
                   01. Official IRNIX Products
                 </p>
                 <h2 className="mt-2 font-display text-3xl font-bold text-white">
@@ -393,8 +393,8 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <Laptop className="h-5 w-5 text-[#22ff88]" />
-                        <span className="font-mono text-xs font-semibold uppercase text-[#22ff88]">
+                        <Laptop className="h-5 w-5 text-[#C6A052]" />
+                        <span className="font-mono text-xs font-semibold uppercase text-[#C6A052]">
                           Product 1 · Windows Desktop (.exe)
                         </span>
                       </div>
@@ -416,7 +416,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#22ff88] px-4 py-2.5 text-xs font-semibold text-[#050607] hover:brightness-110"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-xs font-semibold text-[#050607] hover:brightness-110"
                     >
                       <Download className="h-4 w-4" />
                       <span>Get IRNIX CAPITAL</span>
@@ -436,8 +436,8 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <Smartphone className="h-5 w-5 text-[#22ff88]" />
-                        <span className="font-mono text-xs font-semibold uppercase text-[#22ff88]">
+                        <Smartphone className="h-5 w-5 text-[#C6A052]" />
+                        <span className="font-mono text-xs font-semibold uppercase text-[#C6A052]">
                           Product 2 · Android Mobile (.apk)
                         </span>
                       </div>
@@ -459,7 +459,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#22ff88]/50 bg-[#22ff88]/10 px-4 py-2.5 text-xs font-semibold text-[#22ff88] hover:bg-[#22ff88]/20"
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#C6A052]/50 bg-[#C6A052]/10 px-4 py-2.5 text-xs font-semibold text-[#C6A052] hover:bg-[#C6A052]/20"
                     >
                       <Download className="h-4 w-4" />
                       <span>Get IRNIX RIVALRI (.apk)</span>
@@ -479,7 +479,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               {/* Asymmetric Architecture Bento */}
               <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <Terminal className="h-5 w-5 text-[#22ff88]" />
+                  <Terminal className="h-5 w-5 text-[#C6A052]" />
                   <h3 className="mt-3 font-display text-base font-semibold text-white">
                     Device Connector (WS)
                   </h3>
@@ -488,7 +488,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <Monitor className="h-5 w-5 text-[#22ff88]" />
+                  <Monitor className="h-5 w-5 text-[#C6A052]" />
                   <h3 className="mt-3 font-display text-base font-semibold text-white">
                     Live Screen Projection
                   </h3>
@@ -506,7 +506,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <ShieldCheck className="h-5 w-5 text-[#22ff88]" />
+                  <ShieldCheck className="h-5 w-5 text-[#C6A052]" />
                   <h3 className="mt-3 font-display text-base font-semibold text-white">
                     Permission-Gated Core
                   </h3>
@@ -521,7 +521,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <section className="border-y border-white/10 bg-[#080a0d]">
               <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 py-20 lg:grid-cols-12">
                 <div className="lg:col-span-5">
-                  <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">
+                  <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
                     02. Platform Requirements
                   </p>
                   <h2 className="mt-2 font-display text-3xl font-bold text-white">
@@ -551,7 +551,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 </div>
 
                 <div className="lg:col-span-7">
-                  <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">
+                  <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
                     03. Pairing Workflow
                   </p>
                   <h2 className="mt-2 font-display text-3xl font-bold text-white">
@@ -584,7 +584,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                         key={item.step}
                         className="rounded-xl border border-white/10 bg-[#0b0e12] p-5"
                       >
-                        <div className="font-mono text-xs text-[#22ff88]">{item.step}</div>
+                        <div className="font-mono text-xs text-[#C6A052]">{item.step}</div>
                         <h3 className="mt-2 font-display text-base font-semibold text-white">
                           {item.title}
                         </h3>
@@ -599,7 +599,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             {/* FAQ Preview */}
             <section className="mx-auto max-w-4xl px-6 py-20">
               <div className="text-center">
-                <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">Common Questions</p>
+                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Common Questions</p>
                 <h2 className="mt-2 font-display text-3xl font-bold text-white">
                   Frequently Asked Questions
                 </h2>
@@ -617,7 +617,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                         {item.q}
                       </span>
                       <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[#22ff88] transition-transform ${
+                        className={`h-4 w-4 shrink-0 text-[#C6A052] transition-transform ${
                           openFaq === idx ? 'rotate-180' : ''
                         }`}
                       />
@@ -635,7 +635,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
         {activePage === 'features' && (
           <section className="mx-auto max-w-7xl px-6 py-16">
             <div className="max-w-3xl">
-              <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">
+              <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
                 Capabilities &amp; Multi-Agent Architecture
               </p>
               <h1 className="mt-3 font-display text-4xl font-bold text-white">
@@ -654,7 +654,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 >
                   <div>
                     <div className="flex items-center justify-between text-xs text-zinc-400">
-                      <span className="font-mono font-medium text-[#22ff88]">{agent.shortTitle}</span>
+                      <span className="font-mono font-medium text-[#C6A052]">{agent.shortTitle}</span>
                       <span>Default {agent.defaultRisk} Risk</span>
                     </div>
                     <h2 className="mt-2 font-display text-lg font-semibold text-white">{agent.name}</h2>
@@ -667,9 +667,9 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               ))}
             </div>
 
-            <section className="mt-16 rounded-2xl border border-[#22ff88]/20 bg-gradient-to-br from-[#0b1512] via-[#090d10] to-[#0b0e12] p-7 md:p-10">
+            <section className="mt-16 rounded-2xl border border-[#C6A052]/20 bg-gradient-to-br from-[#0b1512] via-[#090d10] to-[#0b0e12] p-7 md:p-10">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-full border border-[#22ff88]/30 bg-[#22ff88]/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#22ff88]">
+                <span className="rounded-full border border-[#C6A052]/30 bg-[#C6A052]/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#C6A052]">
                   Windows 10/11 · x64 only
                 </span>
                 <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-200">
@@ -678,13 +678,13 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               </div>
               <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:items-start">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-wider text-[#22ff88]">IRNIX SHUT · New Windows product</p>
+                  <p className="font-mono text-xs uppercase tracking-wider text-[#C6A052]">IRNIX SHUT · New Windows product</p>
                   <h2 className="mt-3 font-display text-3xl font-bold text-white md:text-4xl">IRNIX OS</h2>
                   <p className="mt-4 text-sm leading-relaxed text-zinc-300">
                     A Windows desktop customization and productivity layer built on top of Windows 10/11. IRNIX OS does not replace Windows, install a Linux distribution, or provide a separate operating-system image.
                   </p>
                   <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#22ff88]">/os check</code> for a read-only hardware preflight. The Genesis Control Center prototype also supports local preference backup/restore and read-only detection and launch of existing Windhawk and Rainmeter installations; it does not apply Windows shell changes or install third-party mods.
+                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#C6A052]">/os check</code> for a read-only hardware preflight. The Genesis Control Center prototype also supports local preference backup/restore and read-only detection and launch of existing Windhawk and Rainmeter installations; it does not apply Windows shell changes or install third-party mods.
                   </p>
                   <p className="mt-3 text-sm leading-relaxed text-zinc-400">
                     Installation will remain unavailable until a signed, integrity-verified Windows installer, persistent production storage, and the account-bound coupon activation flow are deployed and tested.
@@ -739,7 +739,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               <button
                 type="button"
                 onClick={() => onLaunchStudio('agents')}
-                className="rounded-lg bg-[#22ff88] px-5 py-2.5 text-sm font-semibold text-[#050607] hover:brightness-110"
+                className="rounded-lg bg-[#C6A052] px-5 py-2.5 text-sm font-semibold text-[#050607] hover:brightness-110"
               >
                 Open Agents Studio
               </button>
@@ -751,7 +751,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
           <section className="mx-auto max-w-6xl px-6 py-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-3xl">
-                <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">
+                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
                   Official IRNIX Distribution Center
                 </p>
                 <h1 className="mt-3 font-display text-4xl font-bold text-white">
@@ -763,7 +763,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               </div>
               <div className="rounded-lg border border-white/10 bg-[#0b0e12] px-3.5 py-2 font-mono text-xs text-zinc-400">
                 Detected OS:{' '}
-                <span className="text-[#22ff88] uppercase">{visitorPlatform}</span>
+                <span className="text-[#C6A052] uppercase">{visitorPlatform}</span>
               </div>
             </div>
 
@@ -772,12 +772,12 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               {/* IRNIX CAPITAL (.exe) */}
               <div
                 className={`flex flex-col justify-between rounded-xl border bg-[#0b0e12] p-7 ${
-                  visitorPlatform === 'windows' ? 'border-[#22ff88]/50' : 'border-white/15'
+                  visitorPlatform === 'windows' ? 'border-[#C6A052]/50' : 'border-white/15'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#22ff88]">
+                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#C6A052]">
                       <Laptop className="h-4 w-4" />
                       IRNIX CAPITAL · Windows (.exe)
                     </span>
@@ -807,7 +807,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       href={distConfig.capitalExeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#22ff88] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
                     >
                       <Download className="h-4 w-4" />
                       <span>Download IRNIX CAPITAL (.exe)</span>
@@ -823,9 +823,9 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       <button
                         type="button"
                         onClick={() => onLaunchStudio('distribution')}
-                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#22ff88]/50"
+                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#C6A052]/50"
                       >
-                        <Settings className="h-3.5 w-3.5 text-[#22ff88]" />
+                        <Settings className="h-3.5 w-3.5 text-[#C6A052]" />
                         <span>Configure EXE URL</span>
                       </button>
                     </div>
@@ -836,12 +836,12 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               {/* IRNIX RIVALRI (.apk) */}
               <div
                 className={`flex flex-col justify-between rounded-xl border bg-[#0b0e12] p-7 ${
-                  visitorPlatform === 'android' ? 'border-[#22ff88]/50' : 'border-white/15'
+                  visitorPlatform === 'android' ? 'border-[#C6A052]/50' : 'border-white/15'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#22ff88]">
+                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#C6A052]">
                       <Smartphone className="h-4 w-4" />
                       IRNIX RIVALRI · Android (.apk)
                     </span>
@@ -871,7 +871,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       href={distConfig.rivalriApkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#22ff88] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
                     >
                       <Download className="h-4 w-4" />
                       <span>Download IRNIX RIVALRI (.apk)</span>
@@ -887,9 +887,9 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       <button
                         type="button"
                         onClick={() => onLaunchStudio('distribution')}
-                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#22ff88]/50"
+                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#C6A052]/50"
                       >
-                        <Settings className="h-3.5 w-3.5 text-[#22ff88]" />
+                        <Settings className="h-3.5 w-3.5 text-[#C6A052]" />
                         <span>Configure APK URL</span>
                       </button>
                     </div>
@@ -902,13 +902,13 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <div className="mt-8 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <Terminal className="h-5 w-5 text-[#22ff88]" />
+                  <Terminal className="h-5 w-5 text-[#C6A052]" />
                   <div>
                     <h2 className="font-display text-lg font-bold text-white">
                       Global One-Command PowerShell Installer
                     </h2>
                     <p className="text-xs text-zinc-400">
-                      Registers global <code className="font-mono text-[#22ff88]">irnix</code> &amp; <code className="font-mono text-[#22ff88]">agy</code> CLI commands for Windows PowerShell &amp; CMD.
+                      Registers global <code className="font-mono text-[#C6A052]">irnix</code> &amp; <code className="font-mono text-[#C6A052]">agy</code> CLI commands for Windows PowerShell &amp; CMD.
                     </p>
                   </div>
                 </div>
@@ -919,7 +919,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       onClick={() => setInstallChannel('github')}
                       className={`rounded-md px-3 py-1 font-medium transition-colors ${
                         installChannel === 'github'
-                          ? 'bg-[#22ff88] text-[#050607]'
+                          ? 'bg-[#C6A052] text-[#050607]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -930,7 +930,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       onClick={() => setInstallChannel('server')}
                       className={`rounded-md px-3 py-1 font-medium transition-colors ${
                         installChannel === 'server'
-                          ? 'bg-[#22ff88] text-[#050607]'
+                          ? 'bg-[#C6A052] text-[#050607]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -940,7 +940,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <a
                     href="/install.ps1"
                     download="install.ps1"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 text-xs font-medium text-[#22ff88] hover:border-[#22ff88]/50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 text-xs font-medium text-[#C6A052] hover:border-[#C6A052]/50"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Inspect install.ps1</span>
@@ -981,13 +981,13 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
               <div className="mt-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/15 bg-[#050607] px-4 py-3">
-                  <code className="overflow-x-auto font-mono text-sm text-[#22ff88]">
+                  <code className="overflow-x-auto font-mono text-sm text-[#C6A052]">
                     {oneLineCommand}
                   </code>
                   <button
                     type="button"
                     onClick={() => copyOneCommand(oneLineCommand)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#22ff88] px-3 py-1.5 text-xs font-semibold text-[#050607] hover:brightness-110"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#C6A052] px-3 py-1.5 text-xs font-semibold text-[#050607] hover:brightness-110"
                   >
                     {copiedCmd ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copiedCmd ? 'Copied' : 'Copy Command'}</span>
@@ -1005,7 +1005,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <button
                       type="button"
                       onClick={() => copyOneCommand(githubReleaseCommand)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#22ff88] hover:border-[#22ff88]/50"
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#C6A052] hover:border-[#C6A052]/50"
                     >
                       <Copy className="h-3 w-3" />
                       <span>Copy Release</span>
@@ -1019,7 +1019,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-[#0b0e12] p-7">
                 <div>
-                  <div className="flex items-center justify-between text-xs text-[#22ff88]">
+                  <div className="flex items-center justify-between text-xs text-[#C6A052]">
                     <span className="font-mono font-semibold">Desktop + Android Source Bundles</span>
                     <span className="font-mono">Windows &amp; Android</span>
                   </div>
@@ -1034,7 +1034,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <a
                     href="/api/download/windows-installer"
                     download="IRNIX-SHUT-Windows-Setup-2.0.0.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#22ff88]/50 bg-[#22ff88]/10 px-5 py-3 text-sm font-semibold text-[#22ff88] transition-colors hover:bg-[#22ff88]/20"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#C6A052]/50 bg-[#C6A052]/10 px-5 py-3 text-sm font-semibold text-[#C6A052] transition-colors hover:bg-[#C6A052]/20"
                   >
                     <Download className="h-4 w-4" />
                     <span>Download Windows Setup Bundle (.zip)</span>
@@ -1042,9 +1042,9 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <a
                     href="/api/download/source-zip"
                     download="IRNIX-SHUT-Source.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#050607] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:border-[#22ff88]/40"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#050607] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:border-[#C6A052]/40"
                   >
-                    <FileCode2 className="h-4 w-4 text-[#22ff88]" />
+                    <FileCode2 className="h-4 w-4 text-[#C6A052]" />
                     <span>Download Complete Multi-Platform Source (.zip)</span>
                   </a>
                   <button
@@ -1074,25 +1074,25 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <a
                     href="/api/download/windows-portable"
                     download="IRNIX-SHUT-Windows-Portable-2.0.0.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-[#10141a] px-5 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-[#22ff88]/40"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-[#10141a] px-5 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-[#C6A052]/40"
                   >
-                    <Laptop className="h-4 w-4 text-[#22ff88]" />
+                    <Laptop className="h-4 w-4 text-[#C6A052]" />
                     <span>Download Portable Edition (.zip)</span>
                   </a>
                   <a
                     href="/api/download/setup-script"
                     download="IRNIX-SHUT-Setup.ps1"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#22ff88]/30"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#C6A052]/30"
                   >
-                    <Terminal className="h-4 w-4 text-[#22ff88]" />
+                    <Terminal className="h-4 w-4 text-[#C6A052]" />
                     <span>Download Desktop PowerShell Installer (.ps1)</span>
                   </a>
                   <a
                     href="/api/download/cli-setup-script"
                     download="IRNIX-SHUT-CLI-Install.ps1"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#22ff88]/30"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#C6A052]/30"
                   >
-                    <Terminal className="h-4 w-4 text-[#22ff88]" />
+                    <Terminal className="h-4 w-4 text-[#C6A052]" />
                     <span>Download CLI PowerShell Installer (irnix &amp; agy)</span>
                   </a>
                 </div>
@@ -1105,7 +1105,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 Automated CI Build Targets (.exe &amp; .apk via GitHub Actions)
               </h3>
               <p className="mt-2 text-sm text-zinc-400">
-                Pushing to GitHub runs <code className="font-mono text-[#22ff88]">.github/workflows/windows-build.yml</code> (<code className="font-mono">windows-latest</code>) and <code className="font-mono text-[#22ff88]">.github/workflows/android-build.yml</code> (<code className="font-mono">ubuntu-latest</code> + Android SDK 35) to compile real signed-ready installers cleanly:
+                Pushing to GitHub runs <code className="font-mono text-[#C6A052]">.github/workflows/windows-build.yml</code> (<code className="font-mono">windows-latest</code>) and <code className="font-mono text-[#C6A052]">.github/workflows/android-build.yml</code> (<code className="font-mono">ubuntu-latest</code> + Android SDK 35) to compile real signed-ready installers cleanly:
               </p>
               <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
                 {[
@@ -1117,7 +1117,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   { file: 'IRNIX-SHUT-AGY-Portable-x64.exe', role: 'Standalone agy.exe' },
                 ].map((target) => (
                   <div key={target.file} className="rounded-lg border border-white/10 bg-[#050607] p-3">
-                    <div className="font-mono font-semibold text-[#22ff88] break-all">{target.file}</div>
+                    <div className="font-mono font-semibold text-[#C6A052] break-all">{target.file}</div>
                     <div className="mt-1 text-zinc-400">{target.role}</div>
                   </div>
                 ))}
@@ -1132,7 +1132,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     Verified Release Manifest &amp; SHA-256 Checksums
                   </h3>
                   <p className="mt-1 text-xs text-zinc-400">
-                    Live data from <code className="font-mono text-[#22ff88]">/api/releases/manifest.json</code> · Channel: {manifest?.channel || 'stable'}
+                    Live data from <code className="font-mono text-[#C6A052]">/api/releases/manifest.json</code> · Channel: {manifest?.channel || 'stable'}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
@@ -1140,7 +1140,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     href="/api/releases/manifest.json"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#22ff88] hover:border-[#22ff88]/50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#C6A052] hover:border-[#C6A052]/50"
                   >
                     <Globe className="h-3.5 w-3.5" />
                     <span>manifest.json</span>
@@ -1148,7 +1148,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   <a
                     href="/api/releases/SHA256SUMS.txt"
                     download="SHA256SUMS.txt"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#22ff88] hover:border-[#22ff88]/50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#C6A052] hover:border-[#C6A052]/50"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>SHA256SUMS.txt</span>
@@ -1170,7 +1170,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     {(manifest?.artifacts || []).map((art) => (
                       <tr key={art.id} className="text-zinc-300">
                         <td className="py-2.5 pr-4">
-                          <a href={art.url} className="font-mono font-semibold text-[#22ff88] hover:underline">
+                          <a href={art.url} className="font-mono font-semibold text-[#C6A052] hover:underline">
                             {art.filename}
                           </a>
                           <div className="text-[11px] text-zinc-500">{art.description}</div>
@@ -1185,7 +1185,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                           <a
                             href={art.sha256Url}
                             download={`${art.filename}.sha256`}
-                            className="font-mono text-[#22ff88] hover:underline"
+                            className="font-mono text-[#C6A052] hover:underline"
                           >
                             .sha256
                           </a>
@@ -1201,7 +1201,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'docs' && (
           <section className="mx-auto max-w-5xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">Technical Documentation</p>
+            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Technical Documentation</p>
             <h1 className="mt-3 font-display text-4xl font-bold text-white">
               Setup, Device Connector &amp; Terminal Reference
             </h1>
@@ -1242,7 +1242,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 return (
                   <div key={doc.title} className="rounded-xl border border-white/10 bg-[#0b0e12] p-6">
                     <div className="flex items-center gap-3">
-                      <Icon className="h-5 w-5 text-[#22ff88]" />
+                      <Icon className="h-5 w-5 text-[#C6A052]" />
                       <h2 className="font-display text-xl font-semibold text-white">{doc.title}</h2>
                     </div>
                     <p className="mt-3 text-sm leading-relaxed text-zinc-300">{doc.body}</p>
@@ -1257,7 +1257,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'about' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">About IRNIX AI Ecosystem</p>
+            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">About IRNIX AI Ecosystem</p>
             <h1 className="mt-3 font-display text-4xl font-bold text-white">
               Transparent Cross-Device Intelligence for PC &amp; Mobile
             </h1>
@@ -1266,7 +1266,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 IRNIX was engineered around strict transparency: a personal AI assistant across Windows (<strong className="text-white">IRNIX CAPITAL</strong>) and Android (<strong className="text-white">IRNIX RIVALRI</strong>) should operate exclusively with explicit consent, real cryptographic handshakes, and inspectable audit records.
               </p>
               <p>
-                On Windows, IRNIX CAPITAL isolates desktop automation inside Electron with <code className="font-mono text-[#22ff88]">contextIsolation</code>, SQLite persistence, and DPAPI key encryption. On Android, IRNIX RIVALRI operates inside native Android 10+ <code className="font-mono text-[#22ff88]">MediaProjection</code>, <code className="font-mono text-[#22ff88]">AccessibilityService</code>, and <code className="font-mono text-[#22ff88]">CallScreeningService</code> OS sandboxes.
+                On Windows, IRNIX CAPITAL isolates desktop automation inside Electron with <code className="font-mono text-[#C6A052]">contextIsolation</code>, SQLite persistence, and DPAPI key encryption. On Android, IRNIX RIVALRI operates inside native Android 10+ <code className="font-mono text-[#C6A052]">MediaProjection</code>, <code className="font-mono text-[#C6A052]">AccessibilityService</code>, and <code className="font-mono text-[#C6A052]">CallScreeningService</code> OS sandboxes.
               </p>
             </div>
           </section>
@@ -1274,7 +1274,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'faq' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">Support</p>
+            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Support</p>
             <h1 className="mt-3 font-display text-4xl font-bold text-white">
               Frequently Asked Questions
             </h1>
@@ -1289,7 +1289,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                   >
                     <span className="font-display text-base font-semibold text-white">{item.q}</span>
                     <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-[#22ff88] transition-transform ${
+                      className={`h-4 w-4 shrink-0 text-[#C6A052] transition-transform ${
                         openFaq === idx ? 'rotate-180' : ''
                       }`}
                     />
@@ -1305,14 +1305,14 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'privacy' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">Legal · Updated December 2026</p>
+            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Legal · Updated December 2026</p>
             <h1 className="mt-3 font-display text-4xl font-bold text-white">Privacy Policy</h1>
             <div className="mt-8 space-y-5 text-sm leading-relaxed text-zinc-300">
               <p>
-                <strong className="text-white">1. Local-First Data Storage:</strong> Conversations, personal memories, automation routines, and device audit logs stay in SQLite (<code className="font-mono text-[#22ff88]">irnix_shut.db</code>) under your control.
+                <strong className="text-white">1. Local-First Data Storage:</strong> Conversations, personal memories, automation routines, and device audit logs stay in SQLite (<code className="font-mono text-[#C6A052]">irnix_shut.db</code>) under your control.
               </p>
               <p>
-                <strong className="text-white">2. Zero Covert Screen or Mic Capture:</strong> Voice capture and Android <code className="font-mono text-[#22ff88]">MediaProjection</code> stream only when explicitly authorized by you with visible foreground indicators and instant stop controls.
+                <strong className="text-white">2. Zero Covert Screen or Mic Capture:</strong> Voice capture and Android <code className="font-mono text-[#C6A052]">MediaProjection</code> stream only when explicitly authorized by you with visible foreground indicators and instant stop controls.
               </p>
               <p>
                 <strong className="text-white">3. Credential Protection:</strong> Paired device tokens verify using HMAC digests, and desktop secrets are sealed via Windows DPAPI.
@@ -1323,7 +1323,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'terms' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#22ff88]">Legal · Updated December 2026</p>
+            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Legal · Updated December 2026</p>
             <h1 className="mt-3 font-display text-4xl font-bold text-white">Terms of Service</h1>
             <div className="mt-8 space-y-5 text-sm leading-relaxed text-zinc-300">
               <p>
@@ -1347,16 +1347,16 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs text-zinc-400">
-            <button type="button" onClick={() => handleNav('download')} className="hover:text-[#22ff88]">
+            <button type="button" onClick={() => handleNav('download')} className="hover:text-[#C6A052]">
               Download
             </button>
-            <button type="button" onClick={() => handleNav('docs')} className="hover:text-[#22ff88]">
+            <button type="button" onClick={() => handleNav('docs')} className="hover:text-[#C6A052]">
               Documentation
             </button>
-            <button type="button" onClick={() => handleNav('privacy')} className="hover:text-[#22ff88]">
+            <button type="button" onClick={() => handleNav('privacy')} className="hover:text-[#C6A052]">
               Privacy Policy
             </button>
-            <button type="button" onClick={() => handleNav('terms')} className="hover:text-[#22ff88]">
+            <button type="button" onClick={() => handleNav('terms')} className="hover:text-[#C6A052]">
               Terms of Service
             </button>
             <span>© 2026 IRNIX</span>
