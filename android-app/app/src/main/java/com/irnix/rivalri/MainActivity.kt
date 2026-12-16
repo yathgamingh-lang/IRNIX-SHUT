@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.irnix.rivalri.network.ConnectorWebSocketClient
 import com.irnix.rivalri.services.IrnixAccessibilityService
 import com.irnix.rivalri.services.IrnixCallScreeningService
@@ -188,6 +191,12 @@ private fun RivalriRootScreen(
                     icon = { Icon(Icons.Filled.List, contentDescription = "Logs") },
                     label = { Text("Activity", fontSize = 11.sp) },
                 )
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = { Icon(Icons.Filled.Psychology, contentDescription = "Full Studio") },
+                    label = { Text("Studio", fontSize = 11.sp) },
+                )
             }
         },
     ) { innerPadding ->
@@ -196,30 +205,31 @@ private fun RivalriRootScreen(
                 .fillMaxSize()
                 .background(IrnixPalette.Obsidian)
                 .padding(innerPadding)
-                .padding(16.dp),
+                .then(if (selectedTab == 4) Modifier else Modifier.padding(16.dp)),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "IRNIX RIVALRI",
-                        color = Color.White,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = if (state.wsConnected) "WS LINK ACTIVE · ${state.deviceId}" else "MOBILE COMPANION · ${state.deviceId}",
-                        color = if (state.wsConnected) IrnixPalette.ElectricGreen else IrnixPalette.TextSecondary,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                    )
+            if (selectedTab != 4) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "IRNIX RIVALRI",
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = if (state.wsConnected) "WS LINK ACTIVE · ${state.deviceId}" else "MOBILE COMPANION · ${state.deviceId}",
+                            color = if (state.wsConnected) IrnixPalette.ElectricGreen else IrnixPalette.TextSecondary,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(14.dp))
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             when (selectedTab) {
                 0 -> {
@@ -430,6 +440,25 @@ private fun RivalriRootScreen(
                     }
                 }
 
+                4 -> {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { viewContext ->
+                            WebView(viewContext).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.loadsImagesAutomatically = true
+                                webViewClient = WebViewClient()
+                                loadUrl("https://irnix-shut.onrender.com/?studio=1&product=rivalri")
+                            }
+                        },
+                        update = { webView ->
+                            if (webView.url.isNullOrBlank()) {
+                                webView.loadUrl("https://irnix-shut.onrender.com/?studio=1&product=rivalri")
+                            }
+                        },
+                    )
+                }
                 3 -> {
                     Card(
                         modifier = Modifier.fillMaxSize(),
