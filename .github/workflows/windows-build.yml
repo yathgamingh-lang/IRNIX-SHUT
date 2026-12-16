@@ -47,6 +47,11 @@ jobs:
           npx eslint firestore.rules
           npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts cli/src/cli.test.ts
 
+      - name: Setup Node.js 22 for better-sqlite3 prebuilt binaries
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+
       - name: Setup Python 3.11 for native SQLite build
         uses: actions/setup-python@v5
         with:
