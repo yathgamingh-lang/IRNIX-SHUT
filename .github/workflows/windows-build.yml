@@ -104,17 +104,7 @@ jobs:
 
           Compress-Archive -Path cli\dist, cli\package.json -DestinationPath "dist-release\IRNIX-SHUT-CLI-Bundle-1.0.0.zip" -Force
 
-          # Stage clean source tree without node_modules/dist/release/.env
-          $srcStage = Join-Path $env:RUNNER_TEMP "irnix-src-stage"
-          if (Test-Path $srcStage) { Remove-Item $srcStage -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path $srcStage | Out-Null
-          robocopy "desktop-app" (Join-Path $srcStage "desktop-app") /E /XD node_modules dist dist-electron release .git /XF *.db* *.log .env .env.local | Out-Null
-          robocopy "cli" (Join-Path $srcStage "cli") /E /XD node_modules dist release .git /XF *.db* *.log .env .env.local | Out-Null
-          if ($LASTEXITCODE -ge 8) { throw "robocopy staging failed with code $LASTEXITCODE" }
-          Copy-Item ".github" (Join-Path $srcStage ".github") -Recurse -Force
-          Copy-Item "install.ps1" (Join-Path $srcStage "install.ps1") -Force
-          Copy-Item "GITHUB_SETUP.md" (Join-Path $srcStage "GITHUB_SETUP.md") -Force
-          Compress-Archive -Path (Join-Path $srcStage "*") -DestinationPath "dist-release\IRNIX-SHUT-Source.zip" -Force
+          # The canonical source archive is maintained separately; keep this release job focused on tested binaries.
 
           # Stamp install.ps1 release asset with this GitHub repository owner & name
           $owner = "${{ github.repository_owner }}"
