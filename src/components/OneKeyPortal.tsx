@@ -124,7 +124,7 @@ export const OneKeyPortal: React.FC = () => {
           </div>
           <ol className="mt-5 space-y-4 text-sm text-zinc-300">
             <li className="flex gap-3"><span className="font-mono text-[#22ff88]">01</span><span>Connect your BeatO Curve to an Android phone using a USB-C OTG adapter.</span></li>
-            <li className="flex gap-3"><span className="font-mono text-[#22ff88]">02</span><span>Open the IRNIX ONEKEY Android app and confirm the detected USB device.</span></li>
+            <li className="flex gap-3"><span className="font-mono text-[#22ff88]">02</span><span>Open IRNIX SHUT ONEKEY in Chrome or its installed PWA, then tap Connect / Scan USB and approve the browser's USB permission prompt.</span></li>
             <li className="flex gap-3"><span className="font-mono text-[#22ff88]">03</span><span>Use the app's USB descriptor display to record the device VID/PID. Android may ask you to confirm which app handles the USB device.</span></li>
             <li className="flex gap-3"><span className="font-mono text-[#22ff88]">04</span><span>Sign in here and redeem your one-time account promo. Physical-device authentication is a separate step and is not yet enabled.</span></li>
           </ol>
@@ -171,7 +171,7 @@ export const OneKeyPortal: React.FC = () => {
       <OneKeyAdminPanel />
 
       <div className="mx-auto mt-8 max-w-5xl rounded-xl border border-white/10 bg-[#0b0e12] p-4 text-xs leading-relaxed text-zinc-500">
-        <Smartphone className="mr-2 inline h-4 w-4 text-[#22ff88]" /> Android USB-C companion. No Windows, CAPITAL or RIVALRI application changes are part of ONEKEY.
+        <Smartphone className="mr-2 inline h-4 w-4 text-[#22ff88]" /> Browser/PWA-based ONEKEY portal. No separate ONEKEY APK or Termux installation is required. Remote Android phone-control actions still require a paired IRNIX RIVALRI companion and its Android permissions.
       </div>
     </section>
   );
