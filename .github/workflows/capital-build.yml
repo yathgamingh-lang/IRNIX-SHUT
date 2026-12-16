@@ -1,0 +1,67 @@
+name: Build IRNIX CAPITAL Windows EXE
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop-app/**'
+      - '.github/workflows/capital-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-capital:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+          cache-dependency-path: desktop-app/package-lock.json
+
+      - name: Install CAPITAL dependencies
+        working-directory: desktop-app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'CAPITAL dependency installation failed' }
+
+      - name: Build CAPITAL installer and portable EXE
+        working-directory: desktop-app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run build:win
+          if ($LASTEXITCODE -ne 0) { throw 'CAPITAL Windows packaging failed' }
+
+      - name: Verify required CAPITAL binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $required = @(
+            'desktop-app/release/IRNIX-CAPITAL-Setup-x64.exe',
+            'desktop-app/release/IRNIX-CAPITAL-Portable-x64.exe'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file) -or (Get-Item $file).Length -le 0) {
+              throw "Required CAPITAL binary missing or empty: $file"
+            }
+            Get-FileHash $file -Algorithm SHA256
+          }
+
+      - name: Upload CAPITAL Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnix-capital-windows-x64
+          path: |
+            desktop-app/release/IRNIX-CAPITAL-Setup-x64.exe
+            desktop-app/release/IRNIX-CAPITAL-Portable-x64.exe
+          if-no-files-found: error
+          retention-days: 30
