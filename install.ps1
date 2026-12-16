@@ -355,7 +355,7 @@ try {
     if ([string]::Equals($seg.Trim().TrimEnd('\'), $normalizedBin, [System.StringComparison]::OrdinalIgnoreCase)) { $alreadyInPath = $true; break }
   }
   if (-not $alreadyInPath) {
-    [Environment]::SetEnvironmentVariable("Path", (($segments + $BinDir) -join ";"), "User")
+    [Environment]::SetEnvironmentVariable('Path', (($segments + $BinDir) -join ';'), 'User')
     Write-Step "Added $BinDir to User PATH."
   }
   if (($env:Path -split ";" | ForEach-Object { $_.Trim().TrimEnd('\') }) -notcontains $normalizedBin) {
