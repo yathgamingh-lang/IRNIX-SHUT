@@ -116,6 +116,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          trap { Write-Host ('RELEASE COLLECTION ERROR: ' + $_.Exception.Message); Write-Host $_.ScriptStackTrace; throw }
           $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
 
