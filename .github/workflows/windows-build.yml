@@ -19,7 +19,6 @@ jobs:
     runs-on: windows-2022
     env:
       GYP_MSVS_VERSION: '2022'
-      npm_config_msvs_version: '2022'
 
     steps:
       - name: Checkout repository
@@ -47,6 +46,11 @@ jobs:
           npm run build
           npx eslint firestore.rules
           npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts cli/src/cli.test.ts
+
+      - name: Setup Python 3.11 for native SQLite build
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Build IRNIX CAPITAL Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
