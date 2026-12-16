@@ -41,11 +41,12 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Compile IRNIX RIVALRI Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+      - name: Run RIVALRI unit tests and compile Debug APK
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
       - name: Verify APK Artifact & Generate SHA-256
         run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
           mkdir -p dist-apk
           cp app/build/outputs/apk/debug/app-debug.apk dist-apk/IRNIX-RIVALRI-debug.apk
           cd dist-apk && sha256sum IRNIX-RIVALRI-debug.apk > IRNIX-RIVALRI-debug.apk.sha256

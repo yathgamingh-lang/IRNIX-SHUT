@@ -1,14 +1,18 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "CommonJS",
-    "moduleResolution": "node",
-    "types": ["node"],
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "types": [
+      "node"
+    ],
     "outDir": "dist-electron",
     "rootDir": "electron",
     "esModuleInterop": true,
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["electron"]
+  "include": [
+    "electron"
+  ]
 }
