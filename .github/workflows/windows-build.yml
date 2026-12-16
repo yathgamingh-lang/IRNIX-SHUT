@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24.12
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24.12.0"
 
       - name: Sync central production HTTPS config
         env:
@@ -37,8 +37,8 @@ jobs:
 
       - name: Install dependencies, build CLI/Web & run full test suite
         run: |
-          npm install
-          cd cli && npm install && npm run build && cd ..
+          npm install --no-package-lock --include=optional --force
+          cd cli && npm install --no-package-lock --include=optional --force && npm run build && cd ..
           npm run lint
           npx tsc --noEmit -p desktop-app/tsconfig.json
           npm run build
@@ -51,7 +51,7 @@ jobs:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
         run: |
-          npm install
+          npm install --no-package-lock --include=optional --force
           npm run build:win
 
       - name: Build & Smoke-Test Standalone CLI EXEs (irnix.exe + agy.exe) & NSIS Setup EXE
