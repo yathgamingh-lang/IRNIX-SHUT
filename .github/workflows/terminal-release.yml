@@ -179,3 +179,10 @@ jobs:
             dist-terminal/SHA256SUMS.txt
             dist-terminal/manifest.json
             dist-terminal/*.sha256
+
+      - name: Smoke-test published installer with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $installerText = Get-Content -LiteralPath "install.ps1" -Raw
+          $installerBlock = [scriptblock]::Create($installerText)
+          & $installerBlock -NoAutoLaunch
