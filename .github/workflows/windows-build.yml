@@ -144,8 +144,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path $srcStage | Out-Null
           robocopy "desktop-app" (Join-Path $srcStage "desktop-app") /E /XD node_modules dist dist-electron release .git data /XF *.db* *.log *.zip *.jks *.keystore *.pfx *.p12 .env .env.local .env.production | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "robocopy desktop-app staging failed with code $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0 # Robocopy codes 0-7 are successful; do not leak them as the workflow exit code.
           robocopy "cli" (Join-Path $srcStage "cli") /E /XD node_modules dist release .git data /XF *.db* *.log *.zip *.jks *.keystore *.pfx *.p12 .env .env.local .env.production | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "robocopy cli staging failed with code $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0 # Robocopy codes 0-7 are successful; do not leak them as the workflow exit code.
           Copy-Item ".github" (Join-Path $srcStage ".github") -Recurse -Force
           Copy-Item "config" (Join-Path $srcStage "config") -Recurse -Force
           Copy-Item "scripts" (Join-Path $srcStage "scripts") -Recurse -Force
