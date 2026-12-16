@@ -244,8 +244,8 @@ try {
       Copy-Item -LiteralPath $agyExeStage -Destination (Join-Path $BinDir "agy.exe") -Force
       Write-Utf8NoBom (Join-Path $BinDir "irnix.cmd") "@echo off`r`n`"%~dp0irnix.exe`" %*`r`n"
       Write-Utf8NoBom (Join-Path $BinDir "agy.cmd") "@echo off`r`n`"%~dp0agy.exe`" %*`r`n"
-      Write-Utf8NoBom (Join-Path $BinDir "irnix.ps1") "& `"`$PSScriptRoot\irnix.exe`" @args`r`nexit `$LASTEXITCODE"
-      Write-Utf8NoBom (Join-Path $BinDir "agy.ps1") "& `"`$PSScriptRoot\agy.exe`" @args`r`nexit `$LASTEXITCODE"
+      Write-Utf8NoBom (Join-Path $BinDir 'irnix.ps1') ('& "$PSScriptRoot\irnix.exe" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
+      Write-Utf8NoBom (Join-Path $BinDir 'agy.ps1') ('& "$PSScriptRoot\agy.exe" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
       $installedMode = 'standalone-exe'
       Write-Step "Installed standalone Windows binaries (irnix.exe & agy.exe — no manual Node.js needed)."
     } else {
