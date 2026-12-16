@@ -38,7 +38,7 @@ const STATE_CONFIG: Record<
 > = {
   idle: {
     label: 'STANDBY',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [225, 29, 72],
     orbitSpeed: 0.42,
     pulseAmp: 0.035,
@@ -46,7 +46,7 @@ const STATE_CONFIG: Record<
   },
   listening: {
     label: 'LISTENING',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [74, 222, 128],
     orbitSpeed: 1.05,
     pulseAmp: 0.085,
@@ -54,7 +54,7 @@ const STATE_CONFIG: Record<
   },
   thinking: {
     label: 'ANALYZING',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [225, 29, 72],
     orbitSpeed: 1.75,
     pulseAmp: 0.055,
@@ -62,7 +62,7 @@ const STATE_CONFIG: Record<
   },
   speaking: {
     label: 'RESPONDING',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [16, 185, 129],
     orbitSpeed: 0.9,
     pulseAmp: 0.11,
@@ -70,7 +70,7 @@ const STATE_CONFIG: Record<
   },
   executing: {
     label: 'EXECUTING',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [225, 29, 72],
     orbitSpeed: 2.15,
     pulseAmp: 0.075,
@@ -86,7 +86,7 @@ const STATE_CONFIG: Record<
   },
   success: {
     label: 'VERIFIED',
-    primaryRgb: [34, 255, 136],
+    primaryRgb: [198, 160, 82],
     secondaryRgb: [16, 185, 129],
     orbitSpeed: 0.72,
     pulseAmp: 0.06,
@@ -321,7 +321,7 @@ export const NeuralCore: React.FC<NeuralCoreProps> = ({
           className={
             state === 'error'
               ? 'text-rose-400'
-              : 'text-[#22ff88]'
+              : 'text-[#C6A052]'
           }
         >
           {activeCfg.label}
