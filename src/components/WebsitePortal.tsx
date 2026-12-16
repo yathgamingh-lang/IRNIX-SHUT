@@ -277,16 +277,16 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
                 <div className="lg:col-span-6">
                   <p className="font-mono text-xs font-medium tracking-wider uppercase text-[#C6A052]">
-                    IRNIX AI ECOSYSTEM · WINDOWS PC + ANDROID MOBILE
+                    IRNIX SHUT · EXECUTIVE AI ECOSYSTEM
                   </p>
                   <h1
                     style={{ textWrap: 'balance' }}
                     className="mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl"
                   >
-                    Two Synchronized Platforms. One Neural Core.
+                    One Command Center. Two Precision Platforms.
                   </h1>
                   <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-300">
-                    Run <strong className="text-white">IRNIX CAPITAL</strong> on Windows 10/11 and <strong className="text-white">IRNIX RIVALRI</strong> on Android 10+. Link your workstation and smartphone over authenticated WebSockets to stream live mobile screens, dispatch remote actions, and automate smart call screening.
+                    Run <strong className="text-white">IRNIX CAPITAL</strong> on Windows 10/11 and <strong className="text-white">IRNIX RIVALRI</strong> on Android 10+. A unified command experience for Windows and Android. Securely connect your devices, orchestrate AI workflows, manage permissions, and operate your digital workspace from one premium control layer.
                   </p>
 
                   <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -313,7 +313,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     <span aria-hidden="true">/</span>
                     <span>IRNIX RIVALRI (.apk)</span>
                     <span aria-hidden="true">/</span>
-                    <span className="text-rose-400">5-Stage Execution Audit</span>
+                    <span className="text-rose-400">SECURE EXECUTION · AUDIT TRAIL</span>
                   </div>
                 </div>
 
