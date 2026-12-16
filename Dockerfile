@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 # AI Studio ZIP changed package.json without refreshing package-lock.json.
 # npm install reconciles the lockfile during the image build; npm ci would fail.
-RUN npm install --no-audit --no-fund
+RUN npm install --include=dev --no-audit --no-fund
 COPY . .
 RUN npm run build
 RUN mkdir -p /var/data && chown -R node:node /app /var/data
