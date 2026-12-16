@@ -50,8 +50,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          npm ci
-          if ($LASTEXITCODE -ne 0) { throw 'Desktop npm ci failed' }
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop npm install failed' }
           npm run build:win
           if ($LASTEXITCODE -ne 0) { throw 'IRNIX CAPITAL Windows packaging failed' }
 
