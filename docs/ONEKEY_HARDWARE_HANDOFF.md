@@ -1,45 +1,25 @@
-# IRNIX ONEKEY hardware handoff
+# IRNIX SHUT ONEKEY — WebUSB / PWA hardware handoff
 
-## Intended flow
+## User experience
 
-1. Connect the modified IRNIX hardware to an Android phone over USB-C OTG.
-2. Use Termux + Termux:API to enumerate and request access to the USB device.
-3. Read its USB descriptors and identify the interface/protocol.
-4. Keep the website's ONEKEY portal as the user-facing activation and Hardware Tools interface.
-5. Validate a device-held cryptographic identity before issuing a one-device-one-key promo code.
+1. Open the IRNIX SHUT ONEKEY website in a supported HTTPS browser, or install the website as a PWA using the browser's Add to Home Screen option. No separate Android helper installation is required.
+2. Select **GOD MOB AREA** or **IRNIX PORTABLE**.
+3. GOD MOB AREA requires IRNIX account signup/login, then server-side promo verification and activation before its protected dashboard is unlocked.
+4. IRNIX PORTABLE provides an in-app Dynamic Island-style control, voice input/output, AI chat (after sign-in), and browser-supported quick actions. It is not a system-wide Android overlay.
+5. In GOD MOB AREA, use the explicit **Connect / Scan USB** action to request a browser USB permission and inspect the attached device.
 
-There is **no separate ONEKEY APK** in this implementation. Termux is the Android-side USB bridge.
+## Browser and USB limitations
 
-## Termux setup
+- WebUSB requires HTTPS, a supported browser, a compatible Android USB-host/OTG setup, and an explicit user gesture to open the browser permission picker.
+- A normal website/PWA cannot force Android to open Chrome automatically when a USB device is plugged in. The user must open the site/PWA and tap the connect action. This is a platform security restriction, not a missing ONEKEY setting.
+- USB connect/disconnect events are observable only while the page is running and for devices the browser has already granted to the origin.
+- iOS Safari does not expose WebUSB. ONEKEY's non-USB web/PWA features may still work there.
+- The browser integration reads USB descriptors and registers a device snapshot. It does not yet implement a verified BeatO Curve data protocol or cryptographic hardware attestation. A manufacturer/product string, VID/PID, or serial number is not proof of device authenticity.
 
-Install Termux and Termux:API from the same trusted distribution source, then run:
+## Required hardware verification before claiming BeatO Curve support
 
-```bash
-pkg update -y && pkg upgrade -y
-pkg install termux-api libusb clang -y
-termux-usb -l
-```
+The modified BeatO Curve board's exact USB controller, VID/PID, descriptors, interface classes, endpoints, and firmware protocol must be confirmed on physical hardware. Test on the actual Android phone and OTG adapter. Do not invent a vendor ID or claim a protocol is working based only on a simulated test.
 
-Connect the hardware and note the exact `/dev/bus/usb/BBB/DDD` path returned by `termux-usb -l`. Request permission with:
+## Data and safety
 
-```bash
-termux-usb -r /dev/bus/usb/BBB/DDD
-```
-
-Use `termux-usb -e ./usbprobe /dev/bus/usb/BBB/DDD` to pass the granted USB file descriptor to a libusb probe. Replace the path with the real path from the device list. Do not assume that a VID/PID, product string, or USB serial number is a secure hardware identity.
-
-## What is not implemented yet
-
-- The modified BeatO CURV board's exact controller, USB descriptors, interface classes, endpoints, and firmware are unknown.
-- The website portal does not issue promo codes or unlock Hardware Tools yet.
-- A genuine one-device-one-key implementation requires a device-held private key (ideally in a secure element), challenge-response verification, and a durable server-side registry.
-- The existing Render Free service has no persistent disk. Do not store device entitlements in ephemeral SQLite or memory, and do not enable promo issuance until durable storage is solved without violating the no-paid-plan requirement.
-
-## Hardware information needed
-
-After running the Termux probe, send:
-- The complete output showing VID:PID, manufacturer, product and serial (if exposed).
-- Clear photos of both sides of the modified board, especially chip markings.
-- Any interface/endpoint information from a follow-up USB inspection.
-
-Do not send glucose readings or personal health information. Do not use the modified meter for medical decisions or glucose measurements.
+ONEKEY's browser-based feature controls must request browser permissions explicitly and show unsupported capabilities honestly. Do not attempt to read glucose measurements or change medical settings. Do not use the modified meter for medical decisions.
