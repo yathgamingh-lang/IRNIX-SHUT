@@ -5,7 +5,9 @@ ENV PORT=3000
 ENV IRNIX_DATA_DIR=/var/data
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# AI Studio ZIP changed package.json without refreshing package-lock.json.
+# npm install reconciles the lockfile during the image build; npm ci would fail.
+RUN npm install --no-audit --no-fund
 COPY . .
 RUN npm run build
 RUN mkdir -p /var/data && chown -R node:node /app /var/data
