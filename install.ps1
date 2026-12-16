@@ -341,8 +341,8 @@ try {
     $agyJs = Join-Path $cliAppDir "dist\agy.js"
     Write-Utf8NoBom (Join-Path $BinDir "irnix.cmd") "@echo off`r`n`"$nodeExe`" `"$irnixJs`" %*`r`n"
     Write-Utf8NoBom (Join-Path $BinDir "agy.cmd") "@echo off`r`n`"$nodeExe`" `"$agyJs`" %*`r`n"
-    Write-Utf8NoBom (Join-Path $BinDir "irnix.ps1") "& `"$nodeExe`" `"$irnixJs`" @args`r`nexit `$LASTEXITCODE"
-    Write-Utf8NoBom (Join-Path $BinDir "agy.ps1") "& `"$nodeExe`" `"$agyJs`" @args`r`nexit `$LASTEXITCODE"
+    Write-Utf8NoBom (Join-Path $BinDir 'irnix.ps1') ('& "' + $nodeExe + '" "' + $irnixJs + '" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
+    Write-Utf8NoBom (Join-Path $BinDir 'agy.ps1') ('& "' + $nodeExe + '" "' + $agyJs + '" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
   }
 
   # Register global User PATH safely without duplicates & broadcast environment change
