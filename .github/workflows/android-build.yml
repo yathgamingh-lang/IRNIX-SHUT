@@ -42,6 +42,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The legacy "tools" package was removed from Google's SDK repository.
+          packages: platform-tools
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -109,4 +112,3 @@ jobs:
           name: "IRNIX RIVALRI ${{ github.event.inputs.release_tag || github.ref_name }}"
           generate_release_notes: true
           files: android-app/dist-apk/*
-
