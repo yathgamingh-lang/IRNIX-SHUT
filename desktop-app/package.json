@@ -1,7 +1,7 @@
 {
   "name": "irnix-shut-desktop",
   "productName": "IRNIX CAPITAL",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "IRNIX CAPITAL — Windows desktop AI command center for the IRNIX SHUT ecosystem",
   "main": "dist-electron/main.js",
   "scripts": {
