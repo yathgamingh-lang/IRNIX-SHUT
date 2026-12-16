@@ -3,7 +3,7 @@
 !define INSTALL_DIR "$LOCALAPPDATA\IRNIX-SHUT"
 
 Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
-OutFile "release\IRNIX-SHUT-CLI-Setup-x64.exe"
+OutFile "..\release\IRNIX-SHUT-CLI-Setup-x64.exe"
 InstallDir "${INSTALL_DIR}"
 RequestExecutionLevel user
 
@@ -12,9 +12,9 @@ Page instfiles
 
 Section "Install CLI"
   SetOutPath "$INSTDIR\bin"
-  File "release\IRNIX-SHUT-CLI-Portable-x64.exe"
+  File "..\release\IRNIX-SHUT-CLI-Portable-x64.exe"
   Rename /REBOOTOK "$INSTDIR\bin\IRNIX-SHUT-CLI-Portable-x64.exe" "$INSTDIR\bin\irnix.exe"
-  File "release\IRNIX-SHUT-AGY-Portable-x64.exe"
+  File "..\release\IRNIX-SHUT-AGY-Portable-x64.exe"
   Rename /REBOOTOK "$INSTDIR\bin\IRNIX-SHUT-AGY-Portable-x64.exe" "$INSTDIR\bin\agy.exe"
 
   ; Safely append $INSTDIR\bin to User PATH without duplicating entries
