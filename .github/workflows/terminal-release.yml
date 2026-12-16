@@ -48,7 +48,7 @@ jobs:
           $parseErrors = $null
           [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'install.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
           if ($parseErrors.Count -gt 0) {
-            $parseErrors | ForEach-Object { Write-Error $_.ToString() }
+            $parseErrors | ForEach-Object { Write-Host ($_.ToString()) }
             throw "install.ps1 failed Windows PowerShell 5.1 parsing."
           }
           Write-Host "install.ps1 parses successfully in Windows PowerShell 5.1."
