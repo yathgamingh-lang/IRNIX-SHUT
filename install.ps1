@@ -352,7 +352,7 @@ try {
   $normalizedBin = $BinDir.TrimEnd('\')
   $alreadyInPath = $false
   foreach ($seg in $segments) {
-    if ($seg.Trim().TrimEnd('\') -ie $normalizedBin) { $alreadyInPath = $true; break }
+    if ([string]::Equals($seg.Trim().TrimEnd('\'), $normalizedBin, [System.StringComparison]::OrdinalIgnoreCase)) { $alreadyInPath = $true; break }
   }
   if (-not $alreadyInPath) {
     [Environment]::SetEnvironmentVariable("Path", (($segments + $BinDir) -join ";"), "User")
