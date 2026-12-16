@@ -324,7 +324,7 @@ try {
         Invoke-WebRequest -Uri "https://nodejs.org/dist/$nodeVer/$nodeFile" -OutFile $nodeZip -UseBasicParsing -TimeoutSec 120
         $actualNodeSha = (Get-FileHash -Path $nodeZip -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actualNodeSha -ne $expectedNodeSha) {
-          Fail-Irnix "Node.js SHA-256 verification failed ($actualNodeSha != $expectedNodeSha)."
+          Fail-Irnix ('Node.js SHA-256 verification failed. Expected ' + $expectedNodeSha + '; got ' + $actualNodeSha + '.')
         }
         $nodeExtract = Join-Path $tempDir "node-extract"
         Expand-Archive -Path $nodeZip -DestinationPath $nodeExtract -Force
