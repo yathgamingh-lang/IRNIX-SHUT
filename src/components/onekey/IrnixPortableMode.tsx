@@ -223,8 +223,9 @@ export const IrnixPortableMode: React.FC<IrnixPortableModeProps> = ({
         }
         if (data.reply) speakText(data.reply);
         else setAiStatus('ready');
-      } catch {
-        setAiNotice('Network error contacting IRNIX AI.');
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Unknown network error.';
+        setAiNotice(`IRNIX AI connection failed: ${detail}. Check the backend connection and try again.`);
         setAiStatus('ready');
       }
     },
