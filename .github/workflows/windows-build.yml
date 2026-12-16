@@ -140,6 +140,30 @@ jobs:
           name: irnix-shut-windows-x64
           path: dist-release/*
 
+      - name: Upload CAPITAL Windows installers separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnix-capital-windows-installers
+          path: |
+            dist-release/IRNIX-CAPITAL-Setup-x64.exe
+            dist-release/IRNIX-CAPITAL-Setup-x64.exe.sha256
+            dist-release/IRNIX-CAPITAL-Portable-x64.exe
+            dist-release/IRNIX-CAPITAL-Portable-x64.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload CLI Windows builds separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnix-cli-windows-binaries
+          path: |
+            dist-release/IRNIX-SHUT-CLI-Portable-x64.exe
+            dist-release/IRNIX-SHUT-AGY-Portable-x64.exe
+            dist-release/IRNIX-SHUT-CLI-Setup-x64.exe
+            dist-release/*.sha256
+          if-no-files-found: error
+          compression-level: 0
+
       - name: Publish Versioned GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
