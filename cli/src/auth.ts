@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { DEFAULT_GITHUB_SLUG, DEFAULT_PRODUCTION_URL } from './productionConfig.js';
 
 export interface CliAuthSession {
   uid?: string;
@@ -29,6 +30,20 @@ export interface CliConfig {
   installedVersion?: string;
 }
 
+export function isLoopbackHttpUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase();
+    return (
+      parsed.protocol === 'http:' &&
+      (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getIrnixHomeDir(): string {
   const custom = (process.env.IRNIX_HOME || '').trim();
   const dir = custom ? path.resolve(custom) : path.join(os.homedir(), '.irnix-shut');
@@ -40,11 +55,13 @@ export function getIrnixHomeDir(): string {
 
 export function getCliConfig(): CliConfig {
   const cfgPath = path.join(getIrnixHomeDir(), 'config.json');
-  // Public Windows builds must use the hosted HTTPS service by default.
-  // Local development can still explicitly set IRNIX_STUDIO_URL / IRNIX_ACTIVATION_URL.
-  const productionDefault = 'https://irnix-shut.onrender.com';
-  const defaultStudio = (process.env.IRNIX_STUDIO_URL || productionDefault).replace(/\/+$/, '');
-  const defaultActivation = (process.env.IRNIX_ACTIVATION_URL || defaultStudio).replace(/\/+$/, '');
+  const allowDevLocalhost = process.env.IRNIX_DEV === '1';
+  const configuredProd = (process.env.IRNIX_PRODUCTION_URL || DEFAULT_PRODUCTION_URL).replace(/\/+$/, '');
+  const envStudio = (process.env.IRNIX_STUDIO_URL || '').trim().replace(/\/+$/, '');
+  const envActivation = (process.env.IRNIX_ACTIVATION_URL || '').trim().replace(/\/+$/, '');
+
+  const defaultStudio = envStudio || (allowDevLocalhost ? 'http://localhost:3000' : configuredProd);
+  const defaultActivation = envActivation || defaultStudio;
   const defaults: CliConfig = {
     model: 'IRNIX CORE',
     thinkingLevel: 'High',
@@ -52,32 +69,52 @@ export function getCliConfig(): CliConfig {
     studioUrl: defaultStudio,
     activationUrl: defaultActivation,
     manifestUrl: `${defaultStudio}/api/releases/manifest.json`,
-    githubRepo: process.env.IRNIX_GITHUB_REPO || 'yathgamingh-lang/IRNIX-SHUT',
+    githubRepo: process.env.IRNIX_GITHUB_REPO || DEFAULT_GITHUB_SLUG,
   };
   if (!fs.existsSync(cfgPath)) {
     return defaults;
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Partial<CliConfig>;
-    const isLoopback = (value?: string) => {
-      if (!value) return false;
-      try {
-        const host = new URL(value).hostname.toLowerCase();
-        return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
-      } catch {
-        return false;
-      }
-    };
-    const migrateStudio = !process.env.IRNIX_STUDIO_URL && isLoopback(parsed.studioUrl);
-    const migrateActivation = !process.env.IRNIX_ACTIVATION_URL && isLoopback(parsed.activationUrl);
-    const merged = { ...defaults, ...parsed };
-    if (migrateStudio) merged.studioUrl = defaultStudio;
-    if (migrateActivation) merged.activationUrl = defaultActivation;
-    if ((!parsed.manifestUrl || migrateStudio) && merged.studioUrl) {
+    const rawText = fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(rawText) as Partial<CliConfig>;
+    const merged: CliConfig = { ...defaults, ...parsed };
+    let migrated = false;
+
+    // Safely migrate stale http://localhost:3000 / 127.0.0.1 entries from earlier builds
+    // unless intentional local development is enabled via IRNIX_DEV=1 or env overrides.
+    if (!allowDevLocalhost && !envStudio && isLoopbackHttpUrl(merged.studioUrl)) {
+      merged.studioUrl = configuredProd;
+      migrated = true;
+    }
+    if (!allowDevLocalhost && !envActivation && isLoopbackHttpUrl(merged.activationUrl)) {
+      merged.activationUrl = merged.studioUrl;
+      migrated = true;
+    }
+    if (!allowDevLocalhost && !envStudio && isLoopbackHttpUrl(merged.manifestUrl)) {
+      merged.manifestUrl = `${merged.studioUrl.replace(/\/+$/, '')}/api/releases/manifest.json`;
+      migrated = true;
+    }
+
+    if (envStudio) {
+      merged.studioUrl = envStudio;
+    }
+    if (envActivation) {
+      merged.activationUrl = envActivation;
+    }
+
+    if (!merged.manifestUrl && merged.studioUrl) {
       merged.manifestUrl = `${merged.studioUrl.replace(/\/+$/, '')}/api/releases/manifest.json`;
     }
-    if (!parsed.activationUrl || migrateActivation) {
-      merged.activationUrl = defaultActivation;
+    if (!merged.activationUrl && merged.studioUrl) {
+      merged.activationUrl = merged.studioUrl.replace(/\/+$/, '');
+    }
+
+    if (migrated) {
+      try {
+        fs.writeFileSync(cfgPath, JSON.stringify(merged, null, 2), { mode: 0o600 });
+      } catch {
+        // Non-fatal if read-only
+      }
     }
     return merged;
   } catch {
@@ -96,31 +133,80 @@ function getSessionFilePath(): string {
   return path.join(getIrnixHomeDir(), 'session.dat');
 }
 
+function deriveCliPosixSealKey(): Buffer {
+  const sysId = ['/etc/machine-id', '/var/lib/dbus/machine-id']
+    .map((p) => {
+      try {
+        return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim() : '';
+      } catch {
+        return '';
+      }
+    })
+    .find(Boolean) || '';
+  const material = `${process.platform}|${os.arch()}|${os.hostname()}|${os.homedir()}|${sysId}`;
+  return Buffer.from(
+    crypto.hkdfSync(
+      'sha256',
+      Buffer.from(material, 'utf8'),
+      Buffer.from(os.homedir(), 'utf8'),
+      Buffer.from('irnix-cli-session-seal-v1', 'utf8'),
+      32
+    )
+  );
+}
+
 function dpapiProtect(plainText: string): string {
   if (process.platform !== 'win32') {
-    return `PLAIN_FALLBACK:${Buffer.from(plainText, 'utf8').toString('base64')}`;
+    const key = deriveCliPosixSealKey();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `POSIX_SEAL:${JSON.stringify({
+      iv: iv.toString('base64'),
+      tag: tag.toString('base64'),
+      ct: encrypted.toString('base64'),
+    })}`;
   }
-  try {
-    const b64 = Buffer.from(plainText, 'utf8').toString('base64');
-    const script = `Add-Type -AssemblyName System.Security; $bytes = [Convert]::FromBase64String('${b64}'); $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, 'CurrentUser'); [Convert]::ToBase64String($enc)`;
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8' });
-    return `DPAPI:${out.trim()}`;
-  } catch {
-    return `PLAIN_FALLBACK:${Buffer.from(plainText, 'utf8').toString('base64')}`;
-  }
+  const b64 = Buffer.from(plainText, 'utf8').toString('base64');
+  const script = `Add-Type -AssemblyName System.Security; $bytes = [Convert]::FromBase64String('${b64}'); $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, 'CurrentUser'); [Convert]::ToBase64String($enc)`;
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+  return `DPAPI:${out.trim()}`;
 }
 
 function dpapiUnprotect(stored: string): string {
-  if (stored.startsWith('DPAPI:') && process.platform === 'win32') {
+  if (stored.startsWith('DPAPI:')) {
+    if (process.platform !== 'win32') {
+      throw new Error('Windows DPAPI session cannot be decrypted on non-Windows host.');
+    }
     const b64 = stored.slice(6).trim();
     const script = `Add-Type -AssemblyName System.Security; $bytes = [Convert]::FromBase64String('${b64}'); $dec = [System.Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, 'CurrentUser'); [Convert]::ToBase64String($dec)`;
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8' });
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
     return Buffer.from(out.trim(), 'base64').toString('utf8');
   }
+  if (stored.startsWith('POSIX_SEAL:')) {
+    const payload = JSON.parse(stored.slice('POSIX_SEAL:'.length)) as {
+      iv: string;
+      tag: string;
+      ct: string;
+    };
+    const key = deriveCliPosixSealKey();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(payload.iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(payload.tag, 'base64'));
+    const plain = Buffer.concat([
+      decipher.update(Buffer.from(payload.ct, 'base64')),
+      decipher.final(),
+    ]);
+    return plain.toString('utf8');
+  }
   if (stored.startsWith('PLAIN_FALLBACK:')) {
+    // Read-only legacy migration support on POSIX; new writes always seal cleanly
+    if (process.platform === 'win32') {
+      throw new Error('Legacy unsealed session rejected on Windows; re-login with DPAPI.');
+    }
     return Buffer.from(stored.slice('PLAIN_FALLBACK:'.length), 'base64').toString('utf8');
   }
-  return stored;
+  throw new Error('Unrecognized CLI session format.');
 }
 
 export function getSavedSession(): CliAuthSession | null {
@@ -140,7 +226,9 @@ export function getSavedSession(): CliAuthSession | null {
 export function saveSession(session: CliAuthSession): void {
   const file = getSessionFilePath();
   const payload = dpapiProtect(JSON.stringify(session));
-  fs.writeFileSync(file, payload, { mode: 0o600 });
+  const tmpFile = `${file}.tmp.${process.pid}`;
+  fs.writeFileSync(tmpFile, payload, { mode: 0o600, encoding: 'utf8' });
+  fs.renameSync(tmpFile, file);
 }
 
 export function clearSession(): void {
@@ -190,8 +278,9 @@ export async function startFirebaseBrowserLogin(
 
       server.on('request', async (req, res) => {
         res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-        res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+        res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Cache-Control', 'no-store');
 
         if (req.method === 'OPTIONS') {
           res.writeHead(204);
@@ -199,30 +288,36 @@ export async function startFirebaseBrowserLogin(
           return;
         }
 
-        if (!req.url?.startsWith('/firebase-callback')) {
+        const requestPath = (req.url || '').split('?')[0];
+        if (requestPath !== '/firebase-callback') {
           res.writeHead(404);
           res.end('Not found');
           return;
         }
 
-        try {
-          let returnedState = '';
-          let idToken = '';
+        if (req.method !== 'POST') {
+          res.writeHead(405, { Allow: 'POST, OPTIONS', 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Method Not Allowed. Submit Firebase ID token via POST JSON body.' }));
+          return;
+        }
 
-          if (req.method === 'POST') {
-            const chunks: Buffer[] = [];
-            for await (const chunk of req) chunks.push(chunk as Buffer);
-            const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
-              state?: string;
-              idToken?: string;
-            };
-            returnedState = String(body.state || '');
-            idToken = String(body.idToken || '');
-          } else {
-            const url = new URL(req.url, callbackUrl);
-            returnedState = url.searchParams.get('state') || '';
-            idToken = url.searchParams.get('idToken') || '';
+        try {
+          const chunks: Buffer[] = [];
+          let totalBytes = 0;
+          for await (const chunk of req) {
+            const buf = chunk as Buffer;
+            totalBytes += buf.length;
+            if (totalBytes > 256 * 1024) {
+              throw new Error('Callback payload exceeds 256 KB limit.');
+            }
+            chunks.push(buf);
           }
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+            state?: string;
+            idToken?: string;
+          };
+          const returnedState = String(body.state || '');
+          const idToken = String(body.idToken || '');
 
           const stateValid =
             returnedState.length === state.length &&

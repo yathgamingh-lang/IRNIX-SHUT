@@ -27,13 +27,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export const DEFAULT_DISTRIBUTION_CONFIG: DistributionConfig = {
-  capitalExeUrl: '',
+  capitalExeUrl: 'https://www.mediafire.com/file/y3ynvesrpof5tyi/irnix-shut-windows-x64.zip/file',
   capitalVersion: '2.0.0',
   capitalSizeLabel: '',
   capitalSha256: '',
   capitalReleaseNotes:
     'IRNIX CAPITAL for Windows 10/11 (x64): Desktop AI Assistant, Neural-Core, System Automation, and Device Connector.',
-  rivalriApkUrl: '',
+  rivalriApkUrl: 'https://github.com/yathgamingh-lang/IRNIX-SHUT/releases/tag/v1.0.0',
   rivalriVersion: '1.0.0',
   rivalriSizeLabel: '',
   rivalriSha256: '',

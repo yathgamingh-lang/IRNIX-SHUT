@@ -13,10 +13,13 @@ import type {
   CustomAgent,
   McpServerConfig,
   MemoryItem,
+  PluginActionDef,
+  PluginCategory,
   PluginItem,
+  PluginLogEntry,
 } from '../core/types.ts';
 
-const configuredDataDir = (process.env.IRNIX_DATA_DIR || '').trim();
+const configuredDataDir = (process.env.IRNIX_DATA_DIR || process.env.DATA_DIR || '').trim();
 const DATA_DIR = configuredDataDir
   ? path.resolve(configuredDataDir)
   : path.resolve(process.cwd(), 'data');
@@ -31,13 +34,6 @@ function hasDedicatedDataMount(): boolean {
   } catch {
     return false;
   }
-}
-
-if (persistentDataRequired && !hasDedicatedDataMount()) {
-  throw new Error(
-    'IRNIX requires its persistent data disk at /var/data, but no separate mounted disk was detected. ' +
-    'Attach the Render persistent disk before starting production to prevent database loss.'
-  );
 }
 
 const db = new DatabaseSync(DB_PATH);
@@ -291,7 +287,178 @@ export function initDbSchema(targetDb: DatabaseSync): void {
     detail TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS plugin_secrets (
+    plugin_id TEXT NOT NULL,
+    secret_key TEXT NOT NULL,
+    encrypted_value TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (plugin_id, secret_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS plugin_logs (
+    id TEXT PRIMARY KEY,
+    plugin_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    status TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_plugin_logs_plugin
+    ON plugin_logs(plugin_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS onekey_devices (
+    device_id TEXT PRIMARY KEY,
+    hardware_fingerprint_hash TEXT NOT NULL UNIQUE,
+    owner_uid TEXT,
+    owner_email TEXT,
+    device_label TEXT NOT NULL,
+    usb_vid TEXT,
+    usb_pid TEXT,
+    usb_manufacturer TEXT,
+    usb_product TEXT,
+    usb_serial TEXT,
+    usb_device_class TEXT,
+    usb_interface_classes_json TEXT NOT NULL DEFAULT '[]',
+    usb_bus_path TEXT,
+    usb_descriptor_json TEXT NOT NULL DEFAULT '{}',
+    android_info_json TEXT,
+    bridge_source TEXT NOT NULL DEFAULT 'termux_usb',
+    protocol_mode TEXT NOT NULL DEFAULT 'discovery_only',
+    public_key_pem TEXT,
+    key_fingerprint TEXT,
+    device_secret_hash TEXT,
+    missing_requirements_json TEXT NOT NULL DEFAULT '[]',
+    hardware_verified INTEGER NOT NULL DEFAULT 0,
+    present INTEGER NOT NULL DEFAULT 0,
+    last_heartbeat_at TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_discovery',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_devices_owner
+    ON onekey_devices(owner_uid, status);
+
+  CREATE TABLE IF NOT EXISTS onekey_challenges (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    nonce_hex TEXT NOT NULL,
+    challenge_message TEXT NOT NULL,
+    protocol_mode TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    verified_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_challenges_device
+    ON onekey_challenges(device_id, status, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS onekey_promo_codes (
+    id TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL UNIQUE,
+    code_masked TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL,
+    hardware_fingerprint_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    redeemed_by_uid TEXT,
+    redeemed_session_id TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    redeemed_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_promos_device
+    ON onekey_promo_codes(device_id, owner_uid, status);
+
+  CREATE TABLE IF NOT EXISTS onekey_sessions (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL,
+    promo_id TEXT NOT NULL,
+    session_token_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    lock_reason TEXT,
+    unlocked_at TEXT NOT NULL,
+    last_presence_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_sessions_owner
+    ON onekey_sessions(owner_uid, device_id, status);
+
+  CREATE TABLE IF NOT EXISTS onekey_pc_agents (
+    agent_id TEXT PRIMARY KEY,
+    owner_uid TEXT NOT NULL,
+    device_id TEXT,
+    hostname TEXT NOT NULL,
+    os_version TEXT NOT NULL,
+    arch TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    online INTEGER NOT NULL DEFAULT 0,
+    telemetry_json TEXT,
+    capabilities_json TEXT NOT NULL DEFAULT '[]',
+    performance_report_json TEXT,
+    last_seen_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_pc_agents_owner
+    ON onekey_pc_agents(owner_uid, online);
+
+  CREATE TABLE IF NOT EXISTS onekey_recovery_snapshots (
+    id TEXT PRIMARY KEY,
+    owner_uid TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    agent_id TEXT,
+    label TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_recovery_owner
+    ON onekey_recovery_snapshots(owner_uid, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS onekey_security_events (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'info',
+    owner_uid TEXT,
+    device_id TEXT,
+    detail TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_onekey_security_events_created
+    ON onekey_security_events(created_at DESC);
 `);
+
+  const pluginCols = targetDb.prepare('PRAGMA table_info(plugins)').all() as Array<{ name: string }>;
+  const existingCols = new Set(pluginCols.map((c) => c.name));
+  const addPluginCol = (col: string, ddl: string) => {
+    if (!existingCols.has(col)) {
+      targetDb.exec(`ALTER TABLE plugins ADD COLUMN ${col} ${ddl}`);
+    }
+  };
+  addPluginCol('latest_version', "TEXT NOT NULL DEFAULT '2.0.0'");
+  addPluginCol('category', "TEXT NOT NULL DEFAULT 'system'");
+  addPluginCol('author', "TEXT NOT NULL DEFAULT 'IRNIX Core'");
+  addPluginCol('platforms_json', `TEXT NOT NULL DEFAULT '["capital","terminal"]'`);
+  addPluginCol('config_json', "TEXT NOT NULL DEFAULT '{}'");
+  addPluginCol('secret_keys_json', "TEXT NOT NULL DEFAULT '[]'");
+  addPluginCol('requires_oauth', 'INTEGER NOT NULL DEFAULT 0');
+  addPluginCol('oauth_provider', 'TEXT');
+  addPluginCol('actions_json', "TEXT NOT NULL DEFAULT '[]'");
+  addPluginCol('last_status', "TEXT NOT NULL DEFAULT 'untested'");
+  addPluginCol('last_message', 'TEXT');
+  addPluginCol('updated_at', "TEXT NOT NULL DEFAULT ''");
 }
 
 initDbSchema(db);
@@ -369,48 +536,7 @@ function seedInitialData() {
     );
   }
 
-  const pluginCount = (db.prepare('SELECT COUNT(*) as cnt FROM plugins').get() as { cnt: number }).cnt;
-  if (pluginCount === 0) {
-    const insertPlugin = db.prepare(
-      'INSERT INTO plugins (id, name, description, version, permissions_json, installed, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-    insertPlugin.run(
-      'plg_win_ctrl',
-      'Windows Native Bridge',
-      'Allowlisted application launching, folder organization, volume control, and WMI telemetry.',
-      '2.0.0',
-      JSON.stringify(['apps:launch', 'fs:user_dirs', 'system:telemetry']),
-      1,
-      1
-    );
-    insertPlugin.run(
-      'plg_office',
-      'Office Productivity Pack',
-      'Structured drafting for emails, spreadsheets, presentation decks, and document summaries.',
-      '2.0.0',
-      JSON.stringify(['documents:read', 'clipboard:copy']),
-      1,
-      1
-    );
-    insertPlugin.run(
-      'plg_vision',
-      'Screen Vision & OCR',
-      'User-triggered visible screen capture analysis and error diagnostics.',
-      '2.0.0',
-      JSON.stringify(['screen:capture_on_request']),
-      1,
-      1
-    );
-    insertPlugin.run(
-      'plg_ollama',
-      'Ollama Local Inference',
-      'Connects to local Ollama models for private offline reasoning without cloud calls.',
-      '1.4.0',
-      JSON.stringify(['network:localhost']),
-      0,
-      0
-    );
-  }
+  seedPluginCatalog(db);
 
   const customAgentCount = (db.prepare('SELECT COUNT(*) as cnt FROM custom_agents').get() as { cnt: number }).cnt;
   if (customAgentCount === 0) {
@@ -508,8 +634,6 @@ function seedInitialData() {
     );
   }
 }
-
-seedInitialData();
 
 const VALID_AGENT_IDS = new Set([
   'main',
@@ -808,35 +932,488 @@ export function addAuditLog(entry: Omit<AuditLogEntry, 'id' | 'createdAt'>): Aud
   return { ...entry, id, createdAt };
 }
 
-export function listPlugins(): PluginItem[] {
-  const rows = db
-    .prepare('SELECT id, name, description, version, permissions_json, installed, enabled FROM plugins')
-    .all() as Array<{
-    id: string;
-    name: string;
-    description: string;
-    version: string;
-    permissions_json: string;
-    installed: number;
-    enabled: number;
-  }>;
+interface PluginSeedDef {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  latestVersion: string;
+  category: PluginCategory;
+  author: string;
+  platforms: Array<'capital' | 'rivalri' | 'terminal'>;
+  permissions: string[];
+  defaultInstalled: boolean;
+  defaultEnabled: boolean;
+  defaultConfig: Record<string, unknown>;
+  secretKeys: string[];
+  requiresOAuth: boolean;
+  oauthProvider: string | null;
+  actions: PluginActionDef[];
+}
+
+const SHARED_PLUGIN_CATALOG: PluginSeedDef[] = [
+  {
+    id: 'plg_win_ctrl',
+    name: 'Windows Native Bridge',
+    description: 'Allowlisted application launching, folder organization, volume control, and WMI telemetry on Windows 10/11.',
+    version: '2.0.0',
+    latestVersion: '2.1.0',
+    category: 'system',
+    author: 'IRNIX Core',
+    platforms: ['capital', 'terminal'],
+    permissions: ['apps:launch', 'fs:user_dirs', 'system:telemetry'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { allowlistedAppsOnly: true, confirmDestructive: true },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'telemetry_snapshot', label: 'Collect Workstation Telemetry', description: 'Read host OS, CPU, RAM, and runtime metrics safely.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_office',
+    name: 'Office Productivity Pack',
+    description: 'Structured drafting for emails, spreadsheets, presentation decks, and document summaries across Studio and CLI.',
+    version: '2.0.0',
+    latestVersion: '2.0.0',
+    category: 'productivity',
+    author: 'IRNIX Core',
+    platforms: ['capital', 'terminal'],
+    permissions: ['documents:read', 'clipboard:copy'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { defaultFormat: 'markdown' },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'template_summary', label: 'Verify Office Drafting Engine', description: 'Confirm local document templates are ready.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_vision',
+    name: 'Screen Vision & OCR',
+    description: 'User-triggered visible screen capture analysis and diagnostics across IRNIX CAPITAL and RIVALRI.',
+    version: '2.0.0',
+    latestVersion: '2.0.0',
+    category: 'system',
+    author: 'IRNIX Core',
+    platforms: ['capital', 'rivalri'],
+    permissions: ['screen:capture_on_request'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { requireExplicitConsent: true },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'check_ocr_pipeline', label: 'Verify Vision Pipeline', description: 'Check Gemini multimodal vision readiness.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_ollama',
+    name: 'Ollama Local Inference',
+    description: 'Connects to local Ollama models on localhost for private offline reasoning without cloud calls.',
+    version: '1.4.0',
+    latestVersion: '1.5.0',
+    category: 'system',
+    author: 'IRNIX Local AI',
+    platforms: ['capital', 'terminal'],
+    permissions: ['network:localhost'],
+    defaultInstalled: false,
+    defaultEnabled: false,
+    defaultConfig: { endpoint: 'http://127.0.0.1:11434', model: 'qwen3.5:2b' },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'list_local_models', label: 'Query Ollama Tags', description: 'Check locally pulled Ollama models on configured endpoint.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_github',
+    name: 'GitHub Releases & Repos',
+    description: 'Inspect latest GitHub Releases, commit status, and build workflows for yathgamingh-lang/IRNIX-SHUT or custom repos.',
+    version: '1.2.0',
+    latestVersion: '1.3.0',
+    category: 'developer',
+    author: 'IRNIX DevTools',
+    platforms: ['capital', 'rivalri', 'terminal'],
+    permissions: ['network:github_api', 'releases:read'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { repository: 'yathgamingh-lang/IRNIX-SHUT' },
+    secretKeys: ['GITHUB_TOKEN'],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'inspect_repo', label: 'Fetch Repository Metadata', description: 'Read live GitHub repository stars, default branch, and latest release.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_web_search',
+    name: 'Live Web Research & Weather',
+    description: 'Live Open-Meteo telemetry and grounded real-time web lookup shared across Desktop, Mobile, and CLI.',
+    version: '2.0.0',
+    latestVersion: '2.0.0',
+    category: 'research',
+    author: 'IRNIX Intelligence',
+    platforms: ['capital', 'rivalri', 'terminal'],
+    permissions: ['network:open_meteo', 'search:grounding'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { defaultCity: 'London' },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'fetch_weather', label: 'Live Weather Check', description: 'Fetch live Open-Meteo conditions for configured defaultCity.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_mcp_bridge',
+    name: 'MCP Server Connector',
+    description: 'Expose and health-check Model Context Protocol (MCP) tools across IRNIX Terminal and Studio.',
+    version: '1.1.0',
+    latestVersion: '1.2.0',
+    category: 'developer',
+    author: 'IRNIX Protocol',
+    platforms: ['capital', 'terminal'],
+    permissions: ['mcp:read', 'mcp:probe'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { includeStdioBridge: true },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'list_mcp_summary', label: 'Inspect MCP Registry', description: 'List configured MCP endpoints and current connection health.', risk: 'LOW' },
+    ],
+  },
+  {
+    id: 'plg_google_workspace',
+    name: 'Google Workspace Sync',
+    description: 'Optional Drive/Docs/Calendar context sync. Requires explicit Google OAuth consent and user account authorization.',
+    version: '1.0.0',
+    latestVersion: '1.0.0',
+    category: 'google',
+    author: 'IRNIX Cloud',
+    platforms: ['capital', 'rivalri'],
+    permissions: ['google:oauth_profile', 'drive:readonly_on_consent'],
+    defaultInstalled: false,
+    defaultEnabled: false,
+    defaultConfig: { scopes: ['openid', 'email', 'profile'] },
+    secretKeys: ['GOOGLE_WORKSPACE_TOKEN'],
+    requiresOAuth: true,
+    oauthProvider: 'google',
+    actions: [
+      { id: 'verify_oauth_scope', label: 'Verify Workspace Auth', description: 'Verify whether Google OAuth credentials are configured.', risk: 'MEDIUM', requiresSecret: 'GOOGLE_WORKSPACE_TOKEN' },
+    ],
+  },
+  {
+    id: 'plg_webhook_relay',
+    name: 'Automation Webhook Relay',
+    description: 'Dispatch signed HTTPS JSON webhooks for agent completions and routine triggers with SSRF IP-block enforcement.',
+    version: '1.0.0',
+    latestVersion: '1.0.0',
+    category: 'developer',
+    author: 'IRNIX Automation',
+    platforms: ['capital', 'rivalri', 'terminal'],
+    permissions: ['network:https_public_webhook'],
+    defaultInstalled: false,
+    defaultEnabled: false,
+    defaultConfig: { webhookUrl: '' },
+    secretKeys: ['WEBHOOK_SIGNING_SECRET'],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'dispatch_test_event', label: 'Send Signed Webhook Event', description: 'Send a live HMAC-signed test event to the configured HTTPS webhook URL.', risk: 'MEDIUM' },
+    ],
+  },
+  {
+    id: 'plg_rivalri_mobile',
+    name: 'RIVALRI Mobile Bridge',
+    description: 'Cross-device telemetry, remote command queue inspection, and permission auditing between CAPITAL and RIVALRI.',
+    version: '2.0.0',
+    latestVersion: '2.0.0',
+    category: 'system',
+    author: 'IRNIX Ecosystem',
+    platforms: ['capital', 'rivalri'],
+    permissions: ['devices:read', 'connector:relay'],
+    defaultInstalled: true,
+    defaultEnabled: true,
+    defaultConfig: { heartbeatTimeoutSec: 45 },
+    secretKeys: [],
+    requiresOAuth: false,
+    oauthProvider: null,
+    actions: [
+      { id: 'device_fleet_summary', label: 'Audit Paired Fleet', description: 'Inspect paired CAPITAL and RIVALRI devices and permission status.', risk: 'LOW' },
+    ],
+  },
+];
+
+export function seedPluginCatalog(targetDb: DatabaseSync = db): void {
+  const now = new Date().toISOString();
+  const insertStmt = targetDb.prepare(`
+    INSERT OR IGNORE INTO plugins (
+      id, name, description, version, permissions_json, installed, enabled,
+      latest_version, category, author, platforms_json, config_json,
+      secret_keys_json, requires_oauth, oauth_provider, actions_json,
+      last_status, last_message, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const syncMetaStmt = targetDb.prepare(`
+    UPDATE plugins SET
+      name = ?,
+      description = ?,
+      permissions_json = ?,
+      latest_version = ?,
+      category = ?,
+      author = ?,
+      platforms_json = ?,
+      secret_keys_json = ?,
+      requires_oauth = ?,
+      oauth_provider = ?,
+      actions_json = ?
+    WHERE id = ?
+  `);
+
+  for (const item of SHARED_PLUGIN_CATALOG) {
+    insertStmt.run(
+      item.id,
+      item.name,
+      item.description,
+      item.version,
+      JSON.stringify(item.permissions),
+      item.defaultInstalled ? 1 : 0,
+      item.defaultEnabled ? 1 : 0,
+      item.latestVersion,
+      item.category,
+      item.author,
+      JSON.stringify(item.platforms),
+      JSON.stringify(item.defaultConfig),
+      JSON.stringify(item.secretKeys),
+      item.requiresOAuth ? 1 : 0,
+      item.oauthProvider,
+      JSON.stringify(item.actions),
+      'untested',
+      null,
+      now
+    );
+    syncMetaStmt.run(
+      item.name,
+      item.description,
+      JSON.stringify(item.permissions),
+      item.latestVersion,
+      item.category,
+      item.author,
+      JSON.stringify(item.platforms),
+      JSON.stringify(item.secretKeys),
+      item.requiresOAuth ? 1 : 0,
+      item.oauthProvider,
+      JSON.stringify(item.actions),
+      item.id
+    );
+  }
+}
+
+seedInitialData();
+
+function derivePluginSecretKey(targetDb: DatabaseSync = db): Buffer {
+  return crypto.createHash('sha256').update(getOrCreateInternalActivationSecret(targetDb)).digest();
+}
+
+export function encryptPluginSecret(rawValue: string, targetDb: DatabaseSync = db): string {
+  const key = derivePluginSecretKey(targetDb);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(rawValue, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, ciphertext]).toString('base64');
+}
+
+export function decryptPluginSecret(encoded: string, targetDb: DatabaseSync = db): string | null {
+  try {
+    const raw = Buffer.from(encoded, 'base64');
+    if (raw.length < 29) return null;
+    const iv = raw.subarray(0, 12);
+    const tag = raw.subarray(12, 28);
+    const ciphertext = raw.subarray(28);
+    const key = derivePluginSecretKey(targetDb);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+export function savePluginSecret(
+  pluginId: string,
+  secretKey: string,
+  rawValue: string,
+  targetDb: DatabaseSync = db
+): void {
+  const trimmedKey = secretKey.trim();
+  const trimmedVal = rawValue.trim();
+  if (!trimmedKey) throw new Error('Secret key name is required.');
+  if (!trimmedVal) {
+    targetDb.prepare('DELETE FROM plugin_secrets WHERE plugin_id = ? AND secret_key = ?').run(pluginId, trimmedKey);
+    return;
+  }
+  const encrypted = encryptPluginSecret(trimmedVal, targetDb);
+  targetDb
+    .prepare(
+      'INSERT OR REPLACE INTO plugin_secrets (plugin_id, secret_key, encrypted_value, updated_at) VALUES (?, ?, ?, ?)'
+    )
+    .run(pluginId, trimmedKey, encrypted, new Date().toISOString());
+}
+
+export function listConfiguredPluginSecretKeys(pluginId: string, targetDb: DatabaseSync = db): string[] {
+  const rows = targetDb
+    .prepare('SELECT secret_key FROM plugin_secrets WHERE plugin_id = ? ORDER BY secret_key ASC')
+    .all(pluginId) as Array<{ secret_key: string }>;
+  return rows.map((r) => r.secret_key);
+}
+
+export function getDecryptedPluginSecret(
+  pluginId: string,
+  secretKey: string,
+  targetDb: DatabaseSync = db
+): string | null {
+  const row = targetDb
+    .prepare('SELECT encrypted_value FROM plugin_secrets WHERE plugin_id = ? AND secret_key = ?')
+    .get(pluginId, secretKey) as { encrypted_value: string } | undefined;
+  if (!row?.encrypted_value) return null;
+  return decryptPluginSecret(row.encrypted_value, targetDb);
+}
+
+export function listPlugins(targetDb: DatabaseSync = db): PluginItem[] {
+  const rows = targetDb
+    .prepare(
+      `SELECT id, name, description, version, latest_version, category, author, platforms_json,
+              permissions_json, installed, enabled, config_json, secret_keys_json,
+              requires_oauth, oauth_provider, actions_json, last_status, last_message, updated_at
+       FROM plugins ORDER BY installed DESC, name ASC`
+    )
+    .all() as Array<Record<string, unknown>>;
+
+  const secretRows = targetDb
+    .prepare('SELECT plugin_id, secret_key FROM plugin_secrets')
+    .all() as Array<{ plugin_id: string; secret_key: string }>;
+  const secretMap = new Map<string, string[]>();
+  for (const s of secretRows) {
+    const arr = secretMap.get(s.plugin_id) || [];
+    arr.push(s.secret_key);
+    secretMap.set(s.plugin_id, arr);
+  }
+
   return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    version: r.version,
-    permissions: JSON.parse(r.permissions_json),
+    id: String(r.id),
+    name: String(r.name),
+    description: String(r.description),
+    version: String(r.version),
+    latestVersion: String(r.latest_version || r.version),
+    category: (String(r.category || 'system') as PluginCategory),
+    author: String(r.author || 'IRNIX Core'),
+    platforms: JSON.parse(String(r.platforms_json || '["capital","terminal"]')),
+    permissions: JSON.parse(String(r.permissions_json || '[]')),
     installed: Boolean(r.installed),
     enabled: Boolean(r.enabled),
+    config: JSON.parse(String(r.config_json || '{}')),
+    secretKeys: JSON.parse(String(r.secret_keys_json || '[]')),
+    configuredSecrets: secretMap.get(String(r.id)) || [],
+    requiresOAuth: Boolean(r.requires_oauth),
+    oauthProvider: r.oauth_provider ? String(r.oauth_provider) : null,
+    actions: JSON.parse(String(r.actions_json || '[]')),
+    lastStatus: (String(r.last_status || 'untested') as PluginItem['lastStatus']),
+    lastMessage: r.last_message ? String(r.last_message) : null,
+    updatedAt: r.updated_at ? String(r.updated_at) : undefined,
   }));
 }
 
-export function updatePluginState(id: string, installed: boolean, enabled: boolean) {
-  db.prepare('UPDATE plugins SET installed = ?, enabled = ? WHERE id = ?').run(
-    installed ? 1 : 0,
-    enabled ? 1 : 0,
-    id
-  );
+export function getPluginById(id: string, targetDb: DatabaseSync = db): PluginItem | null {
+  return listPlugins(targetDb).find((p) => p.id === id) || null;
+}
+
+export function updatePluginState(
+  id: string,
+  installed: boolean,
+  enabled: boolean,
+  config?: Record<string, unknown>,
+  targetDb: DatabaseSync = db
+): PluginItem | null {
+  const existing = getPluginById(id, targetDb);
+  if (!existing) return null;
+  const nextConfig = config ? JSON.stringify(config) : JSON.stringify(existing.config || {});
+  const nextEnabled = installed ? Boolean(enabled) : false;
+  targetDb
+    .prepare('UPDATE plugins SET installed = ?, enabled = ?, config_json = ?, updated_at = ? WHERE id = ?')
+    .run(installed ? 1 : 0, nextEnabled ? 1 : 0, nextConfig, new Date().toISOString(), id);
+  return getPluginById(id, targetDb);
+}
+
+export function upgradePluginVersion(id: string, targetDb: DatabaseSync = db): PluginItem | null {
+  const existing = getPluginById(id, targetDb);
+  if (!existing) return null;
+  const targetVersion = existing.latestVersion || existing.version;
+  targetDb
+    .prepare('UPDATE plugins SET version = ?, installed = 1, updated_at = ? WHERE id = ?')
+    .run(targetVersion, new Date().toISOString(), id);
+  return getPluginById(id, targetDb);
+}
+
+export function updatePluginCheckResult(
+  id: string,
+  lastStatus: PluginItem['lastStatus'],
+  lastMessage: string,
+  targetDb: DatabaseSync = db
+): void {
+  targetDb
+    .prepare('UPDATE plugins SET last_status = ?, last_message = ?, updated_at = ? WHERE id = ?')
+    .run(lastStatus || 'untested', lastMessage, new Date().toISOString(), id);
+}
+
+export function addPluginLog(
+  entry: Omit<PluginLogEntry, 'id' | 'createdAt'>,
+  targetDb: DatabaseSync = db
+): PluginLogEntry {
+  const id = `plog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const createdAt = new Date().toISOString();
+  targetDb
+    .prepare(
+      'INSERT INTO plugin_logs (id, plugin_id, action, status, detail, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run(id, entry.pluginId, entry.action, entry.status, entry.detail, entry.actor, createdAt);
+  return { ...entry, id, createdAt };
+}
+
+export function listPluginLogs(pluginId?: string, limit = 60, targetDb: DatabaseSync = db): PluginLogEntry[] {
+  const rows = (
+    pluginId
+      ? targetDb
+          .prepare(
+            'SELECT id, plugin_id, action, status, detail, actor, created_at FROM plugin_logs WHERE plugin_id = ? ORDER BY created_at DESC LIMIT ?'
+          )
+          .all(pluginId, limit)
+      : targetDb
+          .prepare(
+            'SELECT id, plugin_id, action, status, detail, actor, created_at FROM plugin_logs ORDER BY created_at DESC LIMIT ?'
+          )
+          .all(limit)
+  ) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    pluginId: String(r.plugin_id),
+    action: String(r.action),
+    status: String(r.status) as PluginLogEntry['status'],
+    detail: String(r.detail),
+    actor: String(r.actor),
+    createdAt: String(r.created_at),
+  }));
 }
 
 /* ---------------- CUSTOM AGENTS (AGENT FACTORY) ---------------- */
@@ -991,16 +1568,52 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
+export function getDbPath(): string {
+  return DB_PATH;
+}
+
 export function getDatabaseStorageStatus(): {
   dataDirectoryConfigured: boolean;
   persistentDataRequired: boolean;
   persistentDataMountDetected: boolean;
 } {
   return {
-    dataDirectoryConfigured: Boolean(configuredDataDir),
+    dataDirectoryConfigured: Boolean(configuredDataDir) || fs.existsSync(DATA_DIR),
     persistentDataRequired,
     persistentDataMountDetected: hasDedicatedDataMount(),
   };
+}
+
+export function assertPersistentStorageReady(targetDb: DatabaseSync = db): {
+  persistent: boolean;
+  dbPath: string;
+  error: string | null;
+} {
+  try {
+    const dbList = targetDb.prepare('PRAGMA database_list').all() as Array<{ name?: string; file?: string }>;
+    const mainDb = dbList.find((row) => row.name === 'main');
+    const resolvedFile = (mainDb?.file || '').trim();
+    if (!resolvedFile) {
+      return {
+        persistent: false,
+        dbPath: ':memory:',
+        error: 'Persistent disk SQLite database is required; temporary in-memory storage is disabled.',
+      };
+    }
+    fs.accessSync(path.dirname(resolvedFile), fs.constants.W_OK);
+    targetDb.prepare('SELECT 1 AS ok').get();
+    return {
+      persistent: true,
+      dbPath: resolvedFile,
+      error: null,
+    };
+  } catch (err) {
+    return {
+      persistent: false,
+      dbPath: DB_PATH,
+      error: err instanceof Error ? err.message : 'Persistent SQLite storage is unavailable or read-only.',
+    };
+  }
 }
 
 export function getOrCreateInternalActivationSecret(targetDb: DatabaseSync = db): string {

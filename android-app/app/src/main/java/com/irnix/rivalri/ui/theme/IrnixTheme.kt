@@ -11,18 +11,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object IrnixPalette {
-    val Obsidian = Color(0xFF050607)
-    val Graphite = Color(0xFF0B0E12)
-    val Slate = Color(0xFF10141A)
-    val Hairline = Color(0x1FFFFFFF)
-    val ElectricGreen = Color(0xFF22FF88)
-    val RubyCrimson = Color(0xFFE11D48)
-    val TextPrimary = Color(0xFFF4F6F8)
-    val TextSecondary = Color(0xFF9CA3AF)
+    val Obsidian = Color(0xFF080909)
+    val Graphite = Color(0xFF101112)
+    val Slate = Color(0xFF171819)
+    val Hairline = Color(0x33C6A052)
+    val ChampagneGold = Color(0xFFC6A052)
+    val GoldHighlight = Color(0xFFE4C783)
+    val MutedGold = Color(0xFF8F7545)
+    val SemanticSuccess = Color(0xFF34D399)
+    val RubyCrimson = Color(0xFFC95B5B)
+    val TextPrimary = Color(0xFFF4F0E7)
+    val TextSecondary = Color(0xFFA6A39B)
 }
 
 private val IrnixColorScheme = darkColorScheme(
-    primary = IrnixPalette.ElectricGreen,
+    primary = IrnixPalette.ChampagneGold,
     onPrimary = IrnixPalette.Obsidian,
     secondary = IrnixPalette.Slate,
     onSecondary = IrnixPalette.TextPrimary,
@@ -33,7 +36,7 @@ private val IrnixColorScheme = darkColorScheme(
     surfaceVariant = IrnixPalette.Slate,
     onSurfaceVariant = IrnixPalette.TextSecondary,
     error = IrnixPalette.RubyCrimson,
-    onError = Color.White,
+    onError = IrnixPalette.TextPrimary,
     outline = IrnixPalette.Hairline,
 )
 

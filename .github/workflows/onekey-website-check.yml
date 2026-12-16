@@ -1,12 +1,22 @@
-name: ONEKEY website validation
+name: ONEKEY & Website Validation
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "desktop-app/src/**"
+      - "server.ts"
+      - "firestore.rules"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/onekey-website-check.yml"
   pull_request:
     paths:
-      - "src/components/OneKeyPortal.tsx"
-      - "src/components/onekey/**"
-      - "src/core/**"
-      - "src/server/**"
+      - "src/**"
+      - "desktop-app/src/**"
+      - "server.ts"
+      - "firestore.rules"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/onekey-website-check.yml"
@@ -30,13 +40,17 @@ jobs:
           node-version: "22.16.0"
       - name: Install dependencies
         run: npm install --no-package-lock --ignore-scripts
+      - name: TypeScript & Firestore rules validation
+        run: |
+          npm run lint
+          ./node_modules/.bin/tsc --noEmit -p desktop-app/tsconfig.json
+          ./node_modules/.bin/eslint firestore.rules
       - name: Build website
         run: npm run build
       - name: Build CLI types required by server integration tests
         run: |
           npm ci --prefix cli
           npm run build --prefix cli
-      - name: OS coupon security tests
-        run: npx tsx --test src/server/osCoupons.test.ts
-      - name: TypeScript validation
-        run: npm run lint
+      - name: Run Ecosystem, ONEKEY & Security Test Suites
+        run: npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts src/server/onekeyFull.test.ts
+

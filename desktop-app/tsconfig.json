@@ -12,7 +12,9 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "paths": { "@/*": ["../*"] }
+    "paths": {
+      "@/*": ["../*"]
+    }
   },
   "include": ["src"]
 }

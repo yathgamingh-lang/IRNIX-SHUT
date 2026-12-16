@@ -188,13 +188,13 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#C6A052]/15 pb-5">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.16em] text-[#22ff88] uppercase">
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#C6A052]">
             IRNIX RIVALRI · CALLSCREENINGSERVICE AUTOMATION
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-white">Smart Call Control</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <h1 className="mt-1 font-display text-2xl font-semibold text-[#F4F0E7]">Smart Call Control</h1>
+          <p className="mt-1 text-sm text-[#A6A39B]">
             Configure natural-language call rejection or allowlists synced to Android&apos;s official CallScreeningService API (Android 10+ / Q+).
           </p>
         </div>
@@ -202,22 +202,22 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
         <button
           type="button"
           onClick={refreshAll}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0b0e12] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-[#22ff88]/40"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#C6A052]/25 bg-[#101112] px-3.5 py-2 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5 text-[#C6A052]" />
           <span>Sync Status</span>
         </button>
       </div>
 
       {/* Android Role & OEM Transparency Notice */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="irnix-surface rounded-xl p-4">
+        <div className="rounded-xl border border-[#C6A052]/20 bg-[#101112] p-4">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-white">Android Call Screening Role Status</span>
+            <span className="font-semibold text-[#F4F0E7]">Android Call Screening Role Status</span>
             {activePhone ? (
               <span
                 className={`inline-flex items-center gap-1 font-mono font-semibold ${
-                  activePhone.permissions.callScreeningRole ? 'text-[#22ff88]' : 'text-rose-400'
+                  activePhone.permissions.callScreeningRole ? 'text-[#34D399]' : 'text-[#E8A3A3]'
                 }`}
               >
                 {activePhone.permissions.callScreeningRole ? (
@@ -231,21 +231,21 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
                 )}
               </span>
             ) : (
-              <span className="font-mono text-zinc-500">NO PHONE PAIRED</span>
+              <span className="font-mono text-[#A6A39B]">NO PHONE PAIRED</span>
             )}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-            IRNIX RIVALRI uses <code className="font-mono text-zinc-200">RoleManager.ROLE_CALL_SCREENING</code> on Android 10+ (API 29+). Call rejection happens locally on the phone with zero unauthorized call-log uploads.
+          <p className="mt-2 text-xs leading-relaxed text-[#A6A39B]">
+            IRNIX RIVALRI uses <code className="font-mono text-[#E4C783]">RoleManager.ROLE_CALL_SCREENING</code> on Android 10+ (API 29+). Call rejection happens locally on the phone with zero unauthorized call-log uploads.
           </p>
         </div>
 
-        <div className="rounded-xl border border-amber-500/25 bg-[#0b0e12] p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-            <AlertTriangle className="h-4 w-4" />
+        <div className="rounded-xl border border-[#C6A052]/25 bg-[#101112] p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#E4C783]">
+            <AlertTriangle className="h-4 w-4 text-[#C6A052]" />
             <span>OS &amp; OEM Limitations Note</span>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-            Requires Android 10+. Some OEM skins (MIUI, ColorOS, OneUI) may pause background CallScreening unless IRNIX RIVALRI is excluded from battery optimization. Android 9 and earlier do not support standard <code className="font-mono">CallScreeningService</code> rejection.
+          <p className="mt-2 text-xs leading-relaxed text-[#A6A39B]">
+            Requires Android 10+. Some OEM skins (MIUI, ColorOS, OneUI) may pause background CallScreening unless IRNIX RIVALRI is excluded from battery optimization. Android 9 and earlier do not support standard <code className="font-mono text-[#F4F0E7]">CallScreeningService</code> rejection.
           </p>
         </div>
       </div>
@@ -254,8 +254,8 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
         <div
           className={`rounded-lg border px-4 py-3 text-xs ${
             notice.kind === 'success'
-              ? 'border-[#22ff88]/35 bg-[#22ff88]/10 text-[#22ff88]'
-              : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+              ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
+              : 'border-[#C95B5B]/35 bg-[#C95B5B]/10 text-[#E8A3A3]'
           }`}
         >
           {notice.text}
@@ -263,8 +263,8 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
       )}
 
       {/* Natural Language Rule Parser + Confirmation Step */}
-      <div className="irnix-surface rounded-xl p-5">
-        <h2 className="font-display text-base font-semibold text-white">
+      <div className="rounded-xl border border-[#C6A052]/20 bg-[#101112] p-5">
+        <h2 className="font-display text-base font-semibold text-[#F4F0E7]">
           Natural-Language Rule Builder
         </h2>
         <form onSubmit={parseNlRule} className="mt-3 flex flex-wrap gap-2">
@@ -274,40 +274,40 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
             value={nlPrompt}
             onChange={(e) => setNlPrompt(e.target.value)}
             placeholder='e.g. "If +1 555 0199 calls me, automatically reject the call"'
-            className="min-w-[260px] flex-1 rounded-lg border border-white/15 bg-[#050607] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-[#22ff88] focus:outline-none"
+            className="min-w-[260px] flex-1 rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3.5 py-2 text-sm text-[#F4F0E7] placeholder:text-[#A6A39B]/50 focus:border-[#C6A052] focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-lg bg-[#22ff88] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#4ade80]"
+            className="rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783]"
           >
             Extract &amp; Review Rule
           </button>
         </form>
 
         {pendingConfirmation && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#22ff88]/35 bg-[#050607] p-4 text-xs">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#C6A052]/35 bg-[#080909] p-4 text-xs">
             <div>
-              <div className="font-semibold text-white">Confirm Call Automation Rule</div>
-              <div className="mt-1 text-zinc-300">
+              <div className="font-semibold text-[#F4F0E7]">Confirm Call Automation Rule</div>
+              <div className="mt-1 text-[#A6A39B]">
                 Action:{' '}
-                <span className="font-mono uppercase text-rose-400">
+                <span className="font-mono uppercase text-[#E8A3A3]">
                   {pendingConfirmation.action}
                 </span>{' '}
-                calls from <span className="font-mono text-[#22ff88]">{pendingConfirmation.phoneNumber}</span>
+                calls from <span className="font-mono text-[#E4C783]">{pendingConfirmation.phoneNumber}</span>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => confirmAndSaveRule(pendingConfirmation)}
-                className="rounded-lg bg-[#22ff88] px-3.5 py-1.5 font-bold text-zinc-950 hover:bg-[#4ade80]"
+                className="rounded-lg bg-[#C6A052] px-3.5 py-1.5 font-semibold text-[#080909] hover:bg-[#E4C783]"
               >
                 Confirm &amp; Sync to Phone
               </button>
               <button
                 type="button"
                 onClick={() => setPendingConfirmation(null)}
-                className="rounded-lg border border-white/15 px-3 py-1.5 text-zinc-300 hover:text-white"
+                className="rounded-lg border border-white/15 px-3 py-1.5 text-[#A6A39B] hover:text-[#F4F0E7]"
               >
                 Cancel
               </button>
@@ -316,14 +316,14 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
         )}
 
         {/* Direct Number Entry */}
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/10 pt-4 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#C6A052]/15 pt-4 sm:grid-cols-4">
           <input
             type="text"
             aria-label="Phone number"
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
             placeholder="Phone (e.g. +15550199)"
-            className="rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white"
+            className="rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/50 focus:border-[#C6A052] focus:outline-none"
           />
           <input
             type="text"
@@ -331,13 +331,13 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
             value={labelInput}
             onChange={(e) => setLabelInput(e.target.value)}
             placeholder="Label (e.g. Spam Desk)"
-            className="rounded-lg border border-white/15 bg-[#050607] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/50 focus:border-[#C6A052] focus:outline-none"
           />
           <select
             aria-label="Call rule action"
             value={actionInput}
             onChange={(e) => setActionInput(e.target.value as CallAutomationRule['action'])}
-            className="rounded-lg border border-white/15 bg-[#050607] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
           >
             <option value="reject">Auto-Reject Call</option>
             <option value="screen">Screen / Silence</option>
@@ -352,7 +352,7 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
                 action: actionInput,
               })
             }
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#22ff88]/35 bg-[#22ff88]/10 px-3 py-2 text-xs font-semibold text-[#22ff88] hover:bg-[#22ff88]/20"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C6A052]/35 bg-[#C6A052]/15 px-3 py-2 text-xs font-semibold text-[#E4C783] hover:bg-[#C6A052]/25"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add Rule</span>
@@ -361,8 +361,8 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
       </div>
 
       {/* Lists & History */}
-      <div className="irnix-surface overflow-hidden rounded-xl">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3">
+      <div className="overflow-hidden rounded-xl border border-[#C6A052]/20 bg-[#101112]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#C6A052]/15 px-4 py-3">
           {(
             [
               { id: 'blocked', label: `Blocked / Screened (${blockedRules.length})`, icon: PhoneOff },
@@ -378,8 +378,8 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
                 onClick={() => setActiveListTab(t.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   activeListTab === t.id
-                    ? 'bg-[#22ff88] text-zinc-950'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[#C6A052] text-[#080909]'
+                    : 'text-[#A6A39B] hover:text-[#F4F0E7]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -390,19 +390,19 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
         </div>
 
         {activeListTab !== 'history' ? (
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-[#C6A052]/10">
             {(activeListTab === 'blocked' ? blockedRules : trustedRules).length === 0 ? (
-              <div className="p-6 text-center text-xs text-zinc-500">
+              <div className="p-6 text-center text-xs text-[#A6A39B]">
                 No rules in this category yet.
               </div>
             ) : (
               (activeListTab === 'blocked' ? blockedRules : trustedRules).map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs">
                   <div>
-                    <div className="font-mono text-sm font-semibold text-white">{r.phoneNumber}</div>
-                    <div className="text-zinc-400">
+                    <div className="font-mono text-sm font-semibold text-[#F4F0E7]">{r.phoneNumber}</div>
+                    <div className="text-[#A6A39B]">
                       {r.label} · Action:{' '}
-                      <span className={r.action === 'allow' ? 'text-[#22ff88]' : 'text-rose-400'}>
+                      <span className={r.action === 'allow' ? 'text-[#34D399]' : 'text-[#E8A3A3]'}>
                         {r.action.toUpperCase()}
                       </span>
                     </div>
@@ -413,8 +413,8 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
                       onClick={() => handleToggleRule(r)}
                       className={`rounded border px-2.5 py-1 font-mono text-[11px] ${
                         r.enabled
-                          ? 'border-[#22ff88]/35 bg-[#22ff88]/10 text-[#22ff88]'
-                          : 'border-white/15 text-zinc-500'
+                          ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
+                          : 'border-white/15 text-[#A6A39B]'
                       }`}
                     >
                       {r.enabled ? 'ENABLED' : 'PAUSED'}
@@ -423,7 +423,7 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
                       type="button"
                       aria-label={`Delete rule for ${r.phoneNumber}`}
                       onClick={() => handleDeleteRule(r.id)}
-                      className="rounded p-1.5 text-zinc-500 hover:text-rose-400"
+                      className="rounded p-1.5 text-[#A6A39B] hover:text-[#E8A3A3]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -433,25 +433,25 @@ export const SmartCallControlView: React.FC<SmartCallControlViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-[#C6A052]/10">
             {events.length === 0 ? (
-              <div className="p-6 text-center text-xs text-zinc-500">
+              <div className="p-6 text-center text-xs text-[#A6A39B]">
                 No call screening events logged yet.
               </div>
             ) : (
               events.map((ev) => (
                 <div key={ev.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
                   <div>
-                    <span className="font-mono font-semibold text-white">{ev.callerNumber}</span>
-                    <span className="ml-2 text-zinc-400">— {ev.detail}</span>
+                    <span className="font-mono font-semibold text-[#F4F0E7]">{ev.callerNumber}</span>
+                    <span className="ml-2 text-[#A6A39B]">— {ev.detail}</span>
                   </div>
                   <span
-                    className={`font-mono text-[11px] uppercase ${
+                    className={`font-mono text-[11px] uppercase tabular-nums ${
                       ev.outcome === 'rejected'
-                        ? 'text-rose-400'
+                        ? 'text-[#E8A3A3]'
                         : ev.outcome === 'allowed'
-                          ? 'text-[#22ff88]'
-                          : 'text-amber-300'
+                          ? 'text-[#34D399]'
+                          : 'text-[#E4C783]'
                     }`}
                   >
                     {ev.outcome} · {new Date(ev.createdAt).toLocaleTimeString()}
@@ -521,15 +521,15 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-white/10 pb-5">
-        <p className="font-mono text-[11px] tracking-[0.16em] text-[#22ff88] uppercase">
-          ADMIN INSTALLER CONFIGURATION · NO FAKE LINKS
+      <div className="border-b border-[#C6A052]/15 pb-5">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#C6A052]">
+          Admin Installer Configuration · Verified Release Channels
         </p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-white">
+        <h1 className="mt-1 font-display text-2xl font-semibold text-[#F4F0E7]">
           APK &amp; EXE Distribution Settings
         </h1>
-        <p className="mt-1 text-sm text-zinc-400">
-          Configure verified HTTPS download URLs, versions, sizes, and SHA-256 digests for <strong className="text-white">IRNIX CAPITAL (.exe)</strong> and <strong className="text-white">IRNIX RIVALRI (.apk)</strong>. Blank fields display <code className="font-mono text-amber-300">[ADMIN CONFIGURATION REQUIRED]</code> publicly.
+        <p className="mt-1 text-sm text-[#A6A39B]">
+          Configure verified HTTPS download URLs, versions, sizes, and SHA-256 digests for <strong className="text-[#F4F0E7]">IRNIX CAPITAL (.exe)</strong> and <strong className="text-[#F4F0E7]">IRNIX RIVALRI (.apk)</strong>. Blank fields display <code className="font-mono text-[#E4C783]">[ADMIN CONFIGURATION REQUIRED]</code> publicly.
         </p>
       </div>
 
@@ -537,8 +537,8 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
         <div
           className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-xs ${
             status.ok
-              ? 'border-[#22ff88]/35 bg-[#22ff88]/10 text-[#22ff88]'
-              : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+              ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
+              : 'border-[#C95B5B]/35 bg-[#C95B5B]/10 text-[#E8A3A3]'
           }`}
         >
           {status.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
@@ -548,17 +548,17 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
 
       <form onSubmit={handleSave} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* IRNIX CAPITAL (Windows EXE) */}
-        <div className="irnix-surface space-y-4 rounded-xl p-6">
+        <div className="space-y-4 rounded-xl border border-[#C6A052]/20 bg-[#101112] p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-lg font-bold text-white">
+              <h2 className="font-display text-lg font-semibold text-[#F4F0E7]">
                 IRNIX CAPITAL — Windows (.exe)
               </h2>
-              <p className="text-xs text-zinc-400">Primary desktop AI assistant installer</p>
+              <p className="text-xs text-[#A6A39B]">Primary desktop AI assistant installer</p>
             </div>
             <span
               className={`font-mono text-[11px] font-semibold ${
-                cfg.capitalExeUrl ? 'text-[#22ff88]' : 'text-amber-300'
+                cfg.capitalExeUrl ? 'text-[#34D399]' : 'text-[#E4C783]'
               }`}
             >
               {cfg.capitalExeUrl ? 'CONFIGURED' : '[ADMIN CONFIGURATION REQUIRED]'}
@@ -566,7 +566,7 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
           </div>
 
           <div>
-            <label htmlFor="dist-cap-url" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-cap-url" className="block text-xs font-medium text-[#A6A39B]">
               IRNIX CAPITAL Windows EXE URL (HTTPS)
             </label>
             <input
@@ -574,14 +574,14 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               type="url"
               value={cfg.capitalExeUrl}
               onChange={(e) => setCfg({ ...cfg, capitalExeUrl: e.target.value })}
-              placeholder="https://github.com/OWNER/IRNIX-SHUT/releases/download/.../IRNIX-CAPITAL-Setup-x64.exe"
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-600"
+              placeholder="https://www.mediafire.com/file/y3ynvesrpof5tyi/irnix-shut-windows-x64.zip/file"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="dist-cap-ver" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="dist-cap-ver" className="block text-xs font-medium text-[#A6A39B]">
                 Version
               </label>
               <input
@@ -589,11 +589,11 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
                 type="text"
                 value={cfg.capitalVersion}
                 onChange={(e) => setCfg({ ...cfg, capitalVersion: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white"
+                className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="dist-cap-size" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="dist-cap-size" className="block text-xs font-medium text-[#A6A39B]">
                 File Size Label
               </label>
               <input
@@ -602,13 +602,13 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
                 value={cfg.capitalSizeLabel}
                 onChange={(e) => setCfg({ ...cfg, capitalSizeLabel: e.target.value })}
                 placeholder="e.g. 92.4 MB"
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white"
+                className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="dist-cap-sha" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-cap-sha" className="block text-xs font-medium text-[#A6A39B]">
               SHA-256 Digest (64 hex chars, optional)
             </label>
             <input
@@ -617,12 +617,12 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               value={cfg.capitalSha256}
               onChange={(e) => setCfg({ ...cfg, capitalSha256: e.target.value })}
               placeholder="64-character SHA-256 checksum"
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-600"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="dist-cap-notes" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-cap-notes" className="block text-xs font-medium text-[#A6A39B]">
               Release Notes
             </label>
             <textarea
@@ -630,23 +630,23 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               rows={2}
               value={cfg.capitalReleaseNotes}
               onChange={(e) => setCfg({ ...cfg, capitalReleaseNotes: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] p-3 text-xs text-white"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] p-3 text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
             />
           </div>
         </div>
 
         {/* IRNIX RIVALRI (Android APK) */}
-        <div className="irnix-surface space-y-4 rounded-xl p-6">
+        <div className="space-y-4 rounded-xl border border-[#C6A052]/20 bg-[#101112] p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-lg font-bold text-white">
+              <h2 className="font-display text-lg font-semibold text-[#F4F0E7]">
                 IRNIX RIVALRI — Android (.apk)
               </h2>
-              <p className="text-xs text-zinc-400">Mobile companion &amp; device connector</p>
+              <p className="text-xs text-[#A6A39B]">Mobile companion &amp; device connector</p>
             </div>
             <span
               className={`font-mono text-[11px] font-semibold ${
-                cfg.rivalriApkUrl ? 'text-[#22ff88]' : 'text-amber-300'
+                cfg.rivalriApkUrl ? 'text-[#34D399]' : 'text-[#E4C783]'
               }`}
             >
               {cfg.rivalriApkUrl ? 'CONFIGURED' : '[ADMIN CONFIGURATION REQUIRED]'}
@@ -654,7 +654,7 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
           </div>
 
           <div>
-            <label htmlFor="dist-riv-url" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-riv-url" className="block text-xs font-medium text-[#A6A39B]">
               IRNIX RIVALRI Android APK URL (HTTPS)
             </label>
             <input
@@ -662,14 +662,14 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               type="url"
               value={cfg.rivalriApkUrl}
               onChange={(e) => setCfg({ ...cfg, rivalriApkUrl: e.target.value })}
-              placeholder="https://github.com/OWNER/IRNIX-SHUT/releases/download/.../IRNIX-RIVALRI-v1.0.0.apk"
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-600"
+              placeholder="https://github.com/yathgamingh-lang/IRNIX-SHUT/releases/tag/v1.0.0"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="dist-riv-ver" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="dist-riv-ver" className="block text-xs font-medium text-[#A6A39B]">
                 Version
               </label>
               <input
@@ -677,11 +677,11 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
                 type="text"
                 value={cfg.rivalriVersion}
                 onChange={(e) => setCfg({ ...cfg, rivalriVersion: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white"
+                className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="dist-riv-size" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="dist-riv-size" className="block text-xs font-medium text-[#A6A39B]">
                 File Size Label
               </label>
               <input
@@ -690,13 +690,13 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
                 value={cfg.rivalriSizeLabel}
                 onChange={(e) => setCfg({ ...cfg, rivalriSizeLabel: e.target.value })}
                 placeholder="e.g. 18.6 MB"
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white"
+                className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="dist-riv-sha" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-riv-sha" className="block text-xs font-medium text-[#A6A39B]">
               SHA-256 Digest (64 hex chars, optional)
             </label>
             <input
@@ -705,12 +705,12 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               value={cfg.rivalriSha256}
               onChange={(e) => setCfg({ ...cfg, rivalriSha256: e.target.value })}
               placeholder="64-character SHA-256 checksum"
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-600"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] px-3 py-2 font-mono text-xs text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="dist-riv-notes" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="dist-riv-notes" className="block text-xs font-medium text-[#A6A39B]">
               Release Notes
             </label>
             <textarea
@@ -718,13 +718,13 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
               rows={2}
               value={cfg.rivalriReleaseNotes}
               onChange={(e) => setCfg({ ...cfg, rivalriReleaseNotes: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#050607] p-3 text-xs text-white"
+              className="mt-1.5 w-full rounded-lg border border-[#C6A052]/20 bg-[#080909] p-3 text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 lg:col-span-2">
-          <div className="text-xs text-zinc-500">
+          <div className="text-xs text-[#A6A39B]">
             {cfg.updatedAt
               ? `Last saved ${new Date(cfg.updatedAt).toLocaleString()} by ${cfg.updatedBy || 'admin'}`
               : 'Not customized yet — defaults active.'}
@@ -732,7 +732,7 @@ export const DistributionSettingsView: React.FC<DistributionSettingsViewProps> =
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#22ff88] px-5 py-2.5 text-xs font-bold text-zinc-950 hover:bg-[#4ade80] disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-5 py-2.5 text-xs font-semibold text-[#080909] hover:bg-[#E4C783] disabled:opacity-60"
           >
             {saving ? <Download className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             <span>{saving ? 'Saving Configuration...' : 'Save Distribution URLs'}</span>

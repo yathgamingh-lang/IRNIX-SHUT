@@ -1,73 +1,65 @@
 import React, { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   ArrowRight,
-  Check,
   ChevronDown,
-  Copy,
-  Cpu,
   Download,
-  FileCode2,
-  FolderSearch,
-  Globe,
   Laptop,
   Lock,
+  LogOut,
   Menu,
   Mic,
   Monitor,
   PhoneCall,
-  Settings,
   ShieldCheck,
   Smartphone,
   Terminal,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { DEFAULT_DISTRIBUTION_CONFIG } from '../core/defaultSettings';
 import { IRNIX_AGENTS } from '../core/intentRouter';
-import type { DistributionConfig } from '../core/types';
+import type {
+  ConnectorDevice,
+  DistributionConfig,
+  DownloadHistoryItem,
+  ProductEntitlement,
+  UserAccountSummary,
+} from '../core/types';
 import { BrandLogo } from './BrandLogo';
 import { NeuralCore, type NeuralCoreState } from './NeuralCore';
 import { SetupWizardModal } from './SetupWizardModal';
 import { OneKeyPortal } from './OneKeyPortal';
-
-interface PublicReleaseArtifact {
-  id: string;
-  filename: string;
-  description: string;
-  platform: string;
-  kind: string;
-  url: string;
-  sha256Url: string;
-  sha256: string;
-  sizeBytes: number;
-  verificationMethod: string;
-}
-
-interface PublicReleaseManifest {
-  product: string;
-  channel: string;
-  cliVersion: string;
-  desktopVersion: string;
-  publishedAt: string;
-  baseUrl: string;
-  githubRepo: string | null;
-  architectures: string[];
-  artifacts: PublicReleaseArtifact[];
-  history: Array<{ version: string; cliVersion: string; releasedAt: string; notes: string }>;
-}
+import { UserDashboard } from './website/UserDashboard';
+import { DownloadCenter } from './website/DownloadCenter';
+import { AdminDashboard } from './website/AdminDashboard';
 
 export type WebsitePage =
+  | 'dashboard'
   | 'home'
   | 'features'
+  | 'onekey'
   | 'download'
   | 'docs'
   | 'about'
   | 'faq'
   | 'privacy'
   | 'terms'
-  | 'onekey';
+  | 'admin';
+
+export interface WebsiteAccountState {
+  account: UserAccountSummary | null;
+  isAdmin: boolean;
+  entitlements: ProductEntitlement[];
+  downloads: DownloadHistoryItem[];
+  devices: ConnectorDevice[];
+}
 
 interface WebsitePortalProps {
+  firebaseUser: User;
+  accountState: WebsiteAccountState;
+  profileLoading: boolean;
+  onRefreshProfile: () => Promise<void>;
+  onLogout: () => Promise<void>;
   activePage: WebsitePage;
   onNavigate: (page: WebsitePage) => void;
   onLaunchStudio: (initialTab?: string) => void;
@@ -84,7 +76,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do direct EXE and APK downloads work for administrators?',
-    a: 'Administrators configure signed HTTPS installer links and SHA-256 digests in Studio -> App Distribution (/api/distribution/config). When no release URL is configured, the Download center honestly displays [ADMIN CONFIGURATION REQUIRED] instead of serving placeholder binaries.',
+    a: 'Administrators configure signed HTTPS installer links and SHA-256 digests in Studio -> App Distribution (/api/distribution/config). When no release URL is configured, the Download center honestly displays BUILD PENDING instead of serving placeholder binaries.',
   },
   {
     q: 'How does IRNIX keep my PC and Android phone secure during automation?',
@@ -96,15 +88,12 @@ const FAQ_ITEMS = [
   },
 ];
 
-function detectVisitorPlatform(): 'windows' | 'android' | 'other' {
-  if (typeof navigator === 'undefined') return 'other';
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes('android')) return 'android';
-  if (ua.includes('win')) return 'windows';
-  return 'other';
-}
-
 export const WebsitePortal: React.FC<WebsitePortalProps> = ({
+  firebaseUser,
+  accountState,
+  profileLoading,
+  onRefreshProfile,
+  onLogout,
   activePage,
   onNavigate,
   onLaunchStudio,
@@ -113,64 +102,26 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewCoreState, setPreviewCoreState] = useState<NeuralCoreState>('speaking');
-  const [manifest, setManifest] = useState<PublicReleaseManifest | null>(null);
   const [distConfig, setDistConfig] = useState<DistributionConfig>(DEFAULT_DISTRIBUTION_CONFIG);
-  const [copiedCmd, setCopiedCmd] = useState(false);
-  const [installChannel, setInstallChannel] = useState<'github' | 'server'>('github');
-  const [ghOwner, setGhOwner] = useState('yathgamingh-lang');
-  const [ghRepo, setGhRepo] = useState('IRNIX-SHUT');
 
-  const visitorPlatform = detectVisitorPlatform();
-
-  const liveOrigin =
-    manifest?.baseUrl ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
-  const cleanOwner = ghOwner.trim().replace(/[^a-zA-Z0-9-]/g, '');
-  const cleanRepo = ghRepo.trim().replace(/[^a-zA-Z0-9._-]/g, '') || 'IRNIX-SHUT';
-  const effectiveOwner = cleanOwner || 'yathgamingh-lang';
-  const githubRawCommand = `irm https://raw.githubusercontent.com/${effectiveOwner}/${cleanRepo}/main/install.ps1 | iex`;
-  const githubReleaseCommand = `irm https://github.com/${effectiveOwner}/${cleanRepo}/releases/latest/download/install.ps1 | iex`;
-  const serverDirectCommand = `irm ${liveOrigin}/install.ps1 | iex`;
-  const oneLineCommand = installChannel === 'github' ? githubRawCommand : serverDirectCommand;
+  const isAdmin = accountState.isAdmin;
+  const oneLineCommand = 'irm https://raw.githubusercontent.com/yathgamingh-lang/IRNIX-SHUT/main/install.ps1 | iex';
 
   useEffect(() => {
-    if (activePage !== 'download' && activePage !== 'docs' && activePage !== 'home') return;
-
+    if (activePage !== 'home') return;
     fetch('/api/distribution/config')
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { config?: DistributionConfig } | null) => {
         if (data?.config) setDistConfig(data.config);
       })
       .catch(() => undefined);
-
-    if (activePage === 'download' || activePage === 'docs') {
-      fetch('/api/releases/manifest.json')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: PublicReleaseManifest | null) => {
-          if (data) {
-            setManifest(data);
-            if (data.githubRepo && data.githubRepo.includes('/')) {
-              const [o, r] = data.githubRepo.split('/');
-              if (o && !ghOwner) setGhOwner(o);
-              if (r) setGhRepo(r);
-            }
-          }
-        })
-        .catch(() => undefined);
-    }
   }, [activePage]);
 
-  const copyOneCommand = async (cmdText = oneLineCommand) => {
-    await navigator.clipboard.writeText(cmdText);
-    setCopiedCmd(true);
-    setTimeout(() => setCopiedCmd(false), 1800);
-  };
-
   const navLinkClass = (page: WebsitePage) =>
-    `whitespace-nowrap shrink-0 text-sm font-medium transition-colors ${
+    `irnix-transition whitespace-nowrap shrink-0 text-sm font-medium ${
       activePage === page
-        ? 'text-[#C6A052]'
-        : 'text-zinc-300 hover:text-white'
+        ? 'text-[#E4C783]'
+        : 'text-[#A6A39B] hover:text-[#F4F0E7]'
     }`;
 
   const handleNav = (page: WebsitePage) => {
@@ -180,64 +131,78 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#050607] text-zinc-100">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050607]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-3.5">
+    <div className="min-h-screen bg-[#080909] text-[#F4F0E7]">
+      {/* Top Executive Navigation */}
+      <header className="sticky top-0 z-40 border-b border-[rgba(198,160,82,0.20)] bg-[#080909]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3.5">
           <button
             type="button"
-            onClick={() => handleNav('home')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-[#C6A052]"
+            onClick={() => handleNav('dashboard')}
+            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus-visible:outline-2 focus-visible:outline-[#C6A052]"
           >
             <BrandLogo size={28} />
-            <span className="font-display text-lg font-bold tracking-tight text-white">
-              IRNIX
+            <span className="font-display text-lg font-semibold tracking-tight text-[#F4F0E7]">
+              IRNIX SHUT
             </span>
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
-            <button type="button" onClick={() => handleNav('features')} className={navLinkClass('features')}>
-              Ecosystem
+          <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+            <button type="button" onClick={() => handleNav('dashboard')} className={navLinkClass('dashboard')}>
+              Dashboard
+            </button>
+            <button type="button" onClick={() => handleNav('home')} className={navLinkClass('home')}>
+              Overview
             </button>
             <button type="button" onClick={() => handleNav('download')} className={navLinkClass('download')}>
-              Download
-            </button>
-            <button type="button" onClick={() => handleNav('docs')} className={navLinkClass('docs')}>
-              Documentation
-            </button>
-            <button type="button" onClick={() => handleNav('about')} className={navLinkClass('about')}>
-              About
-            </button>
-            <button type="button" onClick={() => handleNav('faq')} className={navLinkClass('faq')}>
-              FAQ
+              Download Center
             </button>
             <button type="button" onClick={() => handleNav('onekey')} className={navLinkClass('onekey')}>
               ONEKEY
             </button>
+            <button type="button" onClick={() => handleNav('features')} className={navLinkClass('features')}>
+              Ecosystem
+            </button>
+            <button type="button" onClick={() => handleNav('docs')} className={navLinkClass('docs')}>
+              Docs
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleNav('admin')}
+                className={`irnix-transition whitespace-nowrap shrink-0 rounded border px-2.5 py-1 font-mono text-xs font-semibold ${
+                  activePage === 'admin'
+                    ? 'border-[#C6A052] bg-[#C6A052]/15 text-[#E4C783]'
+                    : 'border-[rgba(198,160,82,0.24)] text-[#A6A39B] hover:border-[#C6A052] hover:text-[#E4C783]'
+                }`}
+              >
+                Admin
+              </button>
+            )}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onLaunchStudio('connector')}
-              className="hidden whitespace-nowrap shrink-0 rounded-lg border border-white/15 bg-[#0b0e12] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C6A052]/50 hover:text-[#C6A052] lg:inline-flex lg:items-center lg:gap-1.5"
-            >
-              <Smartphone className="h-3.5 w-3.5 text-[#C6A052]" />
-              <span>Device Connector</span>
-            </button>
+          <div className="flex shrink-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => onLaunchStudio('overview')}
-              className="hidden whitespace-nowrap shrink-0 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#050607] transition-all hover:brightness-110 sm:inline-flex sm:items-center sm:gap-2"
+              className="irnix-transition hidden shrink-0 whitespace-nowrap rounded-lg bg-[#C6A052] px-3.5 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783] sm:inline-flex sm:items-center sm:gap-1.5"
             >
-              <span>Open Studio</span>
+              <span>Capital Studio</span>
               <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void onLogout()}
+              title={`Sign out (${firebaseUser.email || firebaseUser.uid})`}
+              className="irnix-transition hidden shrink-0 whitespace-nowrap rounded-lg border border-[rgba(198,160,82,0.20)] bg-[#101112] px-3 py-2 text-xs font-medium text-[#A6A39B] hover:border-[#C95B5B]/50 hover:text-[#E8A3A3] sm:inline-flex sm:items-center sm:gap-1.5"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Logout</span>
             </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="rounded-lg border border-white/15 p-2 text-zinc-200 md:hidden"
+              className="rounded-lg border border-[rgba(198,160,82,0.24)] p-2 text-[#F4F0E7] md:hidden"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -245,24 +210,50 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-white/10 bg-[#0b0e12] px-6 py-4 md:hidden">
+          <div className="border-t border-[rgba(198,160,82,0.18)] bg-[#101112] px-6 py-4 md:hidden">
             <div className="flex flex-col gap-3">
-              {(['home', 'features', 'download', 'docs', 'about', 'faq', 'onekey'] as WebsitePage[]).map((p) => (
+              {(['dashboard', 'home', 'download', 'onekey', 'features', 'docs', 'faq'] as WebsitePage[]).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => handleNav(p)}
-                  className="py-1 text-left text-sm font-medium capitalize text-zinc-200 hover:text-[#C6A052]"
+                  className="py-1 text-left text-sm font-medium capitalize text-[#F4F0E7] hover:text-[#E4C783]"
                 >
-                  {p === 'docs' ? 'Documentation' : p === 'features' ? 'Ecosystem' : p === 'onekey' ? 'IRNIX ONEKEY' : p}
+                  {p === 'docs'
+                    ? 'Documentation'
+                    : p === 'download'
+                      ? 'Download Center'
+                      : p === 'features'
+                        ? 'Ecosystem'
+                        : p === 'onekey'
+                          ? 'ONEKEY'
+                          : p === 'home'
+                            ? 'Overview'
+                            : p}
                 </button>
               ))}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleNav('admin')}
+                  className="py-1 text-left font-mono text-sm font-semibold text-[#C6A052]"
+                >
+                  Admin Dashboard
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onLaunchStudio('overview')}
-                className="mt-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-center text-sm font-semibold text-[#050607]"
+                className="mt-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-center text-sm font-semibold text-[#080909]"
               >
-                Open Studio
+                Open Capital Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                className="rounded-lg border border-[rgba(198,160,82,0.20)] px-4 py-2 text-center text-sm font-medium text-[#E8A3A3]"
+              >
+                Logout ({firebaseUser.email || 'Account'})
               </button>
             </div>
           </div>
@@ -270,68 +261,109 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
       </header>
 
       <main>
+        {activePage === 'dashboard' && (
+          <UserDashboard
+            firebaseUser={firebaseUser}
+            account={accountState.account}
+            entitlements={accountState.entitlements}
+            downloads={accountState.downloads}
+            devices={accountState.devices}
+            loading={profileLoading}
+            onRefresh={onRefreshProfile}
+            onNavigate={handleNav}
+            onLaunchStudio={onLaunchStudio}
+            onLogout={onLogout}
+          />
+        )}
+
+        {activePage === 'admin' && (
+          isAdmin ? (
+            <AdminDashboard firebaseUser={firebaseUser} onReleasesUpdated={onRefreshProfile} />
+          ) : (
+            <section className="mx-auto max-w-2xl px-6 py-20 text-center">
+              <div className="rounded-xl border border-[#C95B5B]/45 bg-[#101112] p-8">
+                <h1 className="font-editorial text-3xl font-semibold text-[#F4F0E7]">
+                  Administrator Authorization Required
+                </h1>
+                <p className="mt-2 text-xs text-[#E8A3A3]">
+                  Your account ({firebaseUser.email || firebaseUser.uid}) does not have administrator privileges.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleNav('dashboard')}
+                  className="mt-5 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#080909]"
+                >
+                  Return to User Dashboard
+                </button>
+              </div>
+            </section>
+          )
+        )}
+
         {activePage === 'home' && (
           <>
-            {/* Hero Section */}
-            <section className="irnix-grid-bg relative overflow-hidden border-b border-white/10">
+            {/* Executive Hero Section */}
+            <section className="irnix-grid-bg relative overflow-hidden border-b border-[rgba(198,160,82,0.20)]">
               <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
                 <div className="lg:col-span-6">
-                  <p className="font-mono text-xs font-medium tracking-wider uppercase text-[#C6A052]">
-                    IRNIX SHUT · EXECUTIVE AI ECOSYSTEM
+                  <p className="font-mono text-xs font-medium tracking-[0.22em] text-[#C6A052] uppercase">
+                    IRNIX SHUT AI ECOSYSTEM · WINDOWS PC + ANDROID
                   </p>
                   <h1
                     style={{ textWrap: 'balance' }}
-                    className="mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl"
+                    className="font-editorial mt-4 text-4xl font-semibold leading-[1.06] tracking-tight text-[#F4F0E7] sm:text-5xl lg:text-[3.5rem]"
                   >
-                    One Command Center. Two Precision Platforms.
+                    Private Command Architecture. Unified Across Devices.
                   </h1>
-                  <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-300">
-                    Run <strong className="text-white">IRNIX CAPITAL</strong> on Windows 10/11 and <strong className="text-white">IRNIX RIVALRI</strong> on Android 10+. A unified command experience for Windows and Android. Securely connect your devices, orchestrate AI workflows, manage permissions, and operate your digital workspace from one premium control layer.
+                  <p className="mt-5 max-w-xl text-base leading-relaxed text-[#A6A39B]">
+                    Command <strong className="text-[#F4F0E7]">IRNIX CAPITAL</strong> on Windows 10/11 and <strong className="text-[#F4F0E7]">IRNIX RIVALRI</strong> on Android 10+ under the <strong className="text-[#F4F0E7]">IRNIX SHUT</strong> banner — synchronized with integrated <strong className="text-[#F4F0E7]">IRNIX Terminal</strong> (<code className="font-mono text-[#E4C783]">irnix</code> / <code className="font-mono text-[#E4C783]">agy</code>), specialist agents, and encrypted WebSockets.
                   </p>
 
                   <div className="mt-8 flex flex-wrap items-center gap-4">
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2.5 rounded-lg bg-[#C6A052] px-6 py-3 text-sm font-semibold text-[#050607] transition-all hover:brightness-110"
+                      className="irnix-transition inline-flex items-center gap-2.5 rounded-lg bg-[#C6A052] px-6 py-3 text-sm font-semibold text-[#080909] hover:bg-[#E4C783]"
                     >
                       <Download className="h-4 w-4" />
-                      <span>Download CAPITAL &amp; RIVALRI</span>
+                      <span>Download Ecosystem</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onLaunchStudio('overview')}
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0b0e12] px-5 py-3 text-sm font-medium text-zinc-100 transition-colors hover:border-[#C6A052]/50 hover:text-[#C6A052]"
+                      className="irnix-transition inline-flex items-center gap-2 rounded-lg border border-[rgba(198,160,82,0.32)] bg-[#101112] px-5 py-3 text-sm font-medium text-[#F4F0E7] hover:border-[#C6A052] hover:text-[#E4C783]"
                     >
                       <span>Launch Command Studio</span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-zinc-400">
+                  <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[rgba(198,160,82,0.14)] pt-5 font-mono text-xs text-[#A6A39B]">
                     <span>IRNIX CAPITAL (.exe)</span>
-                    <span aria-hidden="true">/</span>
+                    <span aria-hidden="true" className="text-[#8F7545]">/</span>
                     <span>IRNIX RIVALRI (.apk)</span>
-                    <span aria-hidden="true">/</span>
-                    <span className="text-rose-400">SECURE EXECUTION · AUDIT TRAIL</span>
+                    <span aria-hidden="true" className="text-[#8F7545]">/</span>
+                    <span>Integrated IRNIX Terminal</span>
+                    <span aria-hidden="true" className="text-[#8F7545]">/</span>
+                    <span className="text-[#E4C783]">5-Stage Execution Audit</span>
                   </div>
                 </div>
 
                 {/* Live Interactive Neural-Core Stage */}
                 <div className="lg:col-span-6">
-                  <div className="irnix-glow-border overflow-hidden rounded-xl border border-white/15 bg-[#0b0e12]">
-                    <div className="flex items-center justify-between border-b border-white/10 bg-[#080a0d] px-5 py-3">
-                      <div className="font-mono text-xs text-zinc-300">
-                        <span className="text-white">IRNIX NEURAL-CORE</span>
-                        <span className="mx-2 text-zinc-600">/</span>
+                  <div className="overflow-hidden rounded-xl border border-[rgba(198,160,82,0.26)] bg-[#101112] shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+                    <div className="flex items-center justify-between border-b border-[rgba(198,160,82,0.16)] bg-[#171819] px-5 py-3">
+                      <div className="font-mono text-xs text-[#A6A39B]">
+                        <span className="text-[#F4F0E7]">IRNIX NEURAL-CORE</span>
+                        <span className="mx-2 text-[#8F7545]">/</span>
                         <span className="text-[#C6A052]">LIVE CANVAS ENGINE</span>
                       </div>
-                      <span className="font-mono text-[11px] uppercase text-zinc-400">
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-[#E4C783]">
                         {previewCoreState}
                       </span>
                     </div>
 
-                    <div className="flex flex-col items-center justify-center bg-[#050607] px-6 py-6">
+                    <div className="flex flex-col items-center justify-center bg-[#080909] px-6 py-6">
                       <NeuralCore
                         state={previewCoreState}
                         size={260}
@@ -345,12 +377,14 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                             key={st}
                             type="button"
                             onClick={() => setPreviewCoreState(st)}
-                            className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase transition-colors ${
+                            className={`irnix-transition rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${
                               previewCoreState === st
                                 ? st === 'error'
-                                  ? 'border-[#e11d48]/70 bg-[#e11d48]/20 text-rose-200'
-                                  : 'border-[#C6A052]/50 bg-[#C6A052]/15 text-[#C6A052]'
-                                : 'border-white/10 bg-[#0b0e12] text-zinc-400 hover:text-white'
+                                  ? 'border-[#C95B5B]/70 bg-[#C95B5B]/15 text-[#E8A3A3]'
+                                  : st === 'success'
+                                    ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                                    : 'border-[#C6A052] bg-[#C6A052]/15 text-[#E4C783]'
+                                : 'border-[rgba(198,160,82,0.16)] bg-[#101112] text-[#A6A39B] hover:text-[#F4F0E7]'
                             }`}
                           >
                             {st}
@@ -359,14 +393,14 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-white/10 bg-[#080a0d] px-5 py-3">
-                      <div className="text-xs text-zinc-400">
+                    <div className="flex items-center justify-between border-t border-[rgba(198,160,82,0.16)] bg-[#171819] px-5 py-3">
+                      <div className="text-xs text-[#A6A39B]">
                         Understand · Plan · Permission Check · Execute · Result
                       </div>
                       <button
                         type="button"
                         onClick={() => onLaunchStudio('connector')}
-                        className="whitespace-nowrap rounded-md border border-[#C6A052]/35 bg-[#C6A052]/10 px-3 py-1.5 text-xs font-semibold text-[#C6A052] hover:bg-[#C6A052]/20"
+                        className="irnix-transition whitespace-nowrap rounded border border-[rgba(198,160,82,0.35)] bg-[#C6A052]/12 px-3 py-1.5 text-xs font-semibold text-[#E4C783] hover:bg-[#C6A052]/20"
                       >
                         Pair Devices
                       </button>
@@ -376,55 +410,55 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               </div>
             </section>
 
-            {/* Two Official Products Split Showcase */}
+            {/* Official IRNIX SHUT Two-Product Showcase */}
             <section className="mx-auto max-w-7xl px-6 py-20">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
-                  01. Official IRNIX Products
+                <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+                  01 · Two Official IRNIX SHUT Products
                 </p>
-                <h2 className="mt-2 font-display text-3xl font-bold text-white">
-                  Built Separately for Windows PC &amp; Android. United in Real Time.
+                <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#F4F0E7] sm:text-4xl">
+                  IRNIX CAPITAL &amp; IRNIX RIVALRI. United in Real Time.
                 </h2>
               </div>
 
               <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Product 1: IRNIX CAPITAL */}
-                <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-[#0b0e12] p-7">
+                <div className="flex flex-col justify-between rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#101112] p-7">
                   <div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <Laptop className="h-5 w-5 text-[#C6A052]" />
                         <span className="font-mono text-xs font-semibold uppercase text-[#C6A052]">
-                          Product 1 · Windows Desktop (.exe)
+                          Product 1 · Windows (.exe)
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-zinc-500">v{distConfig.capitalVersion}</span>
+                      <span className="font-mono text-xs text-[#A6A39B] tabular-nums">v{distConfig.capitalVersion}</span>
                     </div>
-                    <h3 className="mt-3 font-display text-2xl font-bold text-white">
+                    <h3 className="font-editorial mt-3 text-2xl font-semibold text-[#F4F0E7]">
                       IRNIX CAPITAL
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                      Main Windows PC AI command center featuring multi-agent orchestration, local Ollama offline fallback, Windows DPAPI credential storage, live Android screen monitoring, and terminal CLI (<code className="font-mono text-zinc-200">irnix</code> / <code className="font-mono text-zinc-200">agy</code>).
+                    <p className="mt-2 text-sm leading-relaxed text-[#A6A39B]">
+                      Desktop AI command center launching straight into Studio with multi-agent orchestration, local Ollama fallback, DPAPI secret vault, live mobile monitor, and integrated IRNIX Terminal.
                     </p>
-                    <ul className="mt-5 space-y-2 border-t border-white/10 pt-4 text-xs text-zinc-300">
+                    <ul className="mt-5 space-y-2 border-t border-[rgba(198,160,82,0.14)] pt-4 text-xs text-[#F4F0E7]/85">
                       <li>· Host &amp; pair Android phones via XXXX-XXXX verification</li>
-                      <li>· Watch explicit live MediaProjection screen streams &amp; issue NL mobile commands</li>
-                      <li>· Run Code Builder, Agent Factory, Office Mode &amp; Windows automation</li>
+                      <li>· Explicit MediaProjection screen stream &amp; NL commands</li>
+                      <li>· Code Builder, Agent Factory, Office Mode &amp; Plugins</li>
                     </ul>
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-xs font-semibold text-[#050607] hover:brightness-110"
+                      className="irnix-transition inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-xs font-semibold text-[#080909] hover:bg-[#E4C783]"
                     >
                       <Download className="h-4 w-4" />
-                      <span>Get IRNIX CAPITAL</span>
+                      <span>Get CAPITAL (.exe)</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setWizardOpen(true)}
-                      className="rounded-lg border border-white/15 bg-[#050607] px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-white/30"
+                      className="irnix-transition rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-4 py-2.5 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
                     >
                       Setup Guide
                     </button>
@@ -432,129 +466,158 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                 </div>
 
                 {/* Product 2: IRNIX RIVALRI */}
-                <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-[#0b0e12] p-7">
+                <div className="flex flex-col justify-between rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#101112] p-7">
                   <div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <Smartphone className="h-5 w-5 text-[#C6A052]" />
                         <span className="font-mono text-xs font-semibold uppercase text-[#C6A052]">
-                          Product 2 · Android Mobile (.apk)
+                          Product 2 · Android (.apk)
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-zinc-500">v{distConfig.rivalriVersion}</span>
+                      <span className="font-mono text-xs text-[#A6A39B] tabular-nums">v{distConfig.rivalriVersion}</span>
                     </div>
-                    <h3 className="mt-3 font-display text-2xl font-bold text-white">
+                    <h3 className="font-editorial mt-3 text-2xl font-semibold text-[#F4F0E7]">
                       IRNIX RIVALRI
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                      Native Kotlin + Jetpack Compose + Material 3 Android companion with voice/text AI chat, persistent WebSocket device connector, Foreground <code className="font-mono text-zinc-200">MediaProjection</code> screen stream, explicit <code className="font-mono text-zinc-200">AccessibilityService</code> actions, and Smart Call Screening.
+                    <p className="mt-2 text-sm leading-relaxed text-[#A6A39B]">
+                      Native Kotlin + Jetpack Compose + Material 3 Android companion with voice/text AI Core, WebSocket auto-reconnect, Foreground <code className="font-mono text-[#E4C783]">MediaProjection</code>, <code className="font-mono text-[#E4C783]">AccessibilityService</code>, and Call Screening.
                     </p>
-                    <ul className="mt-5 space-y-2 border-t border-white/10 pt-4 text-xs text-zinc-300">
-                      <li>· Always-visible Stop Sharing notification when streaming screen to PC</li>
-                      <li>· Android 10+ <code className="font-mono text-zinc-200">CallScreeningService</code> for verified caller block/allow rules</li>
-                      <li>· Interactive Compose Neural-Core synchronized to voice &amp; remote execution</li>
+                    <ul className="mt-5 space-y-2 border-t border-[rgba(198,160,82,0.14)] pt-4 text-xs text-[#F4F0E7]/85">
+                      <li>· Persistent Stop Sharing indicator during screen share</li>
+                      <li>· Android 10+ <code className="font-mono text-[#E4C783]">CallScreeningService</code> caller rules</li>
+                      <li>· Shared ecosystem Plugins &amp; live Compose Neural-Core</li>
                     </ul>
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
                     <button
                       type="button"
                       onClick={() => handleNav('download')}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#C6A052]/50 bg-[#C6A052]/10 px-4 py-2.5 text-xs font-semibold text-[#C6A052] hover:bg-[#C6A052]/20"
+                      className="irnix-transition inline-flex items-center gap-2 rounded-lg border border-[rgba(198,160,82,0.40)] bg-[#C6A052]/12 px-4 py-2.5 text-xs font-semibold text-[#E4C783] hover:bg-[#C6A052]/20"
                     >
                       <Download className="h-4 w-4" />
-                      <span>Get IRNIX RIVALRI (.apk)</span>
+                      <span>Get RIVALRI (.apk)</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onLaunchStudio('calls')}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-white/30"
+                      className="irnix-transition inline-flex items-center gap-1.5 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-4 py-2.5 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
                     >
-                      <PhoneCall className="h-3.5 w-3.5 text-[#e11d48]" />
+                      <PhoneCall className="h-3.5 w-3.5 text-[#C6A052]" />
                       <span>Smart Call Control</span>
                     </button>
                   </div>
                 </div>
               </div>
 
+              {/* Integrated Ecosystem Layer: IRNIX Terminal */}
+              <div className="mt-6 flex flex-col justify-between gap-6 rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#171819] p-6 lg:flex-row lg:items-center">
+                <div className="max-w-3xl">
+                  <div className="flex items-center gap-2.5">
+                    <Terminal className="h-5 w-5 text-[#C6A052]" />
+                    <span className="font-mono text-xs font-semibold uppercase text-[#C6A052]">
+                      Integrated Ecosystem Shell · IRNIX Terminal (irnix &amp; agy)
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-[#A6A39B]">
+                    Installed globally via one PowerShell command and embedded directly inside IRNIX CAPITAL Studio: standalone <code className="font-mono text-[#E4C783]">irnix.exe</code> &amp; <code className="font-mono text-[#E4C783]">agy.exe</code> run interactive AI chat, MCP tools, workspace scaffolding, and permanent device activation without manual Node.js setup.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleNav('download')}
+                    className="irnix-transition inline-flex items-center gap-2 rounded-lg border border-[rgba(198,160,82,0.40)] bg-[#C6A052]/12 px-4 py-2.5 text-xs font-semibold text-[#E4C783] hover:bg-[#C6A052]/20"
+                  >
+                    <Terminal className="h-4 w-4" />
+                    <span>One-Command Install</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLaunchStudio('terminal')}
+                    className="irnix-transition rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#101112] px-4 py-2.5 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
+                  >
+                    Open Terminal Tab
+                  </button>
+                </div>
+              </div>
+
               {/* Asymmetric Architecture Bento */}
               <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <Terminal className="h-5 w-5 text-[#C6A052]" />
-                  <h3 className="mt-3 font-display text-base font-semibold text-white">
-                    Device Connector (WS)
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    Connect over internet WebSockets when signed into the same account with CSPRNG XXXX-XXXX verification.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <Monitor className="h-5 w-5 text-[#C6A052]" />
-                  <h3 className="mt-3 font-display text-base font-semibold text-white">
-                    Live Screen Projection
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    Adaptive FPS/resolution MediaProjection stream with mandatory user consent and persistent stop indicator.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <PhoneCall className="h-5 w-5 text-[#e11d48]" />
-                  <h3 className="mt-3 font-display text-base font-semibold text-white">
-                    Smart Call Control
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    Define natural language rules synced to Android CallScreeningService with transparent OEM limitations.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0b0e12] p-5">
-                  <ShieldCheck className="h-5 w-5 text-[#C6A052]" />
-                  <h3 className="mt-3 font-display text-base font-semibold text-white">
-                    Permission-Gated Core
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    No fake host execution, no hardcoded passwords, and instant Emergency Stop across desktop &amp; mobile links.
-                  </p>
-                </div>
+                {[
+                  {
+                    icon: Terminal,
+                    title: 'Device Connector (WS)',
+                    desc: 'Connect over internet WebSockets when signed into the same account with CSPRNG XXXX-XXXX verification.',
+                  },
+                  {
+                    icon: Monitor,
+                    title: 'Live Screen Projection',
+                    desc: 'Adaptive FPS/resolution MediaProjection stream with mandatory user consent and persistent stop indicator.',
+                  },
+                  {
+                    icon: PhoneCall,
+                    title: 'Smart Call Control',
+                    desc: 'Define natural language rules synced to Android CallScreeningService with transparent OEM limitations.',
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Permission-Gated Core',
+                    desc: 'No fake host execution, no hardcoded passwords, and instant Emergency Stop across desktop & mobile links.',
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div key={card.title} className="rounded-xl border border-[rgba(198,160,82,0.18)] bg-[#101112] p-5">
+                      <Icon className="h-5 w-5 text-[#C6A052]" />
+                      <h3 className="mt-3 font-display text-base font-semibold text-[#F4F0E7]">
+                        {card.title}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#A6A39B]">{card.desc}</p>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
             {/* System Requirements & Installation Workflow */}
-            <section className="border-y border-white/10 bg-[#080a0d]">
+            <section className="border-y border-[rgba(198,160,82,0.18)] bg-[#101112]">
               <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 py-20 lg:grid-cols-12">
                 <div className="lg:col-span-5">
-                  <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
-                    02. Platform Requirements
+                  <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+                    02 · Platform Requirements
                   </p>
-                  <h2 className="mt-2 font-display text-3xl font-bold text-white">
+                  <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#F4F0E7]">
                     Windows 10/11 &amp; Android 10+
                   </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+                  <p className="mt-3 text-sm leading-relaxed text-[#A6A39B]">
                     Engineered cleanly for native workstation and smartphone execution without bloating battery or RAM.
                   </p>
-                  <dl className="mt-8 space-y-4 border-t border-white/10 pt-6 text-sm">
-                    <div className="flex justify-between gap-4 border-b border-white/10 pb-3">
-                      <dt className="text-zinc-400">IRNIX CAPITAL</dt>
-                      <dd className="font-mono text-white">Windows 10 / 11 (64-bit)</dd>
+                  <dl className="mt-8 space-y-4 border-t border-[rgba(198,160,82,0.16)] pt-6 text-sm">
+                    <div className="flex justify-between gap-4 border-b border-[rgba(198,160,82,0.12)] pb-3">
+                      <dt className="text-[#A6A39B]">IRNIX CAPITAL</dt>
+                      <dd className="font-mono text-[#F4F0E7]">Windows 10 / 11 (64-bit)</dd>
                     </div>
-                    <div className="flex justify-between gap-4 border-b border-white/10 pb-3">
-                      <dt className="text-zinc-400">IRNIX RIVALRI</dt>
-                      <dd className="font-mono text-white">Android 10+ (API 29–35)</dd>
+                    <div className="flex justify-between gap-4 border-b border-[rgba(198,160,82,0.12)] pb-3">
+                      <dt className="text-[#A6A39B]">IRNIX RIVALRI</dt>
+                      <dd className="font-mono text-[#F4F0E7]">Android 10+ (API 29–35)</dd>
                     </div>
-                    <div className="flex justify-between gap-4 border-b border-white/10 pb-3">
-                      <dt className="text-zinc-400">Relay Transport</dt>
-                      <dd className="font-mono text-white">TLS WebSockets + Optional LAN</dd>
+                    <div className="flex justify-between gap-4 border-b border-[rgba(198,160,82,0.12)] pb-3">
+                      <dt className="text-[#A6A39B]">Relay Transport</dt>
+                      <dd className="font-mono text-[#F4F0E7]">TLS WebSockets + Optional LAN</dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-zinc-400">Offline Inference</dt>
-                      <dd className="font-mono text-white">Ollama (localhost:11434)</dd>
+                      <dt className="text-[#A6A39B]">Offline Inference</dt>
+                      <dd className="font-mono text-[#F4F0E7]">Ollama (localhost:11434)</dd>
                     </div>
                   </dl>
                 </div>
 
                 <div className="lg:col-span-7">
-                  <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
-                    03. Pairing Workflow
+                  <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+                    03 · Pairing Workflow
                   </p>
-                  <h2 className="mt-2 font-display text-3xl font-bold text-white">
+                  <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#F4F0E7]">
                     Connect PC &amp; Phone in 4 Steps
                   </h2>
                   <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -582,13 +645,13 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     ].map((item) => (
                       <div
                         key={item.step}
-                        className="rounded-xl border border-white/10 bg-[#0b0e12] p-5"
+                        className="rounded-xl border border-[rgba(198,160,82,0.18)] bg-[#171819] p-5"
                       >
                         <div className="font-mono text-xs text-[#C6A052]">{item.step}</div>
-                        <h3 className="mt-2 font-display text-base font-semibold text-white">
+                        <h3 className="mt-2 font-display text-base font-semibold text-[#F4F0E7]">
                           {item.title}
                         </h3>
-                        <p className="mt-2 text-xs leading-relaxed text-zinc-400">{item.desc}</p>
+                        <p className="mt-2 text-xs leading-relaxed text-[#A6A39B]">{item.desc}</p>
                       </div>
                     ))}
                   </div>
@@ -599,12 +662,14 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
             {/* FAQ Preview */}
             <section className="mx-auto max-w-4xl px-6 py-20">
               <div className="text-center">
-                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Common Questions</p>
-                <h2 className="mt-2 font-display text-3xl font-bold text-white">
+                <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+                  Common Questions
+                </p>
+                <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#F4F0E7]">
                   Frequently Asked Questions
                 </h2>
               </div>
-              <div className="mt-10 divide-y divide-white/10 rounded-xl border border-white/15 bg-[#0b0e12]">
+              <div className="mt-10 divide-y divide-[rgba(198,160,82,0.14)] rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#101112]">
                 {FAQ_ITEMS.map((item, idx) => (
                   <div key={item.q} className="p-5">
                     <button
@@ -613,7 +678,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                       className="flex w-full items-center justify-between gap-4 text-left"
                     >
-                      <span className="font-display text-sm font-semibold text-white sm:text-base">
+                      <span className="font-display text-sm font-semibold text-[#F4F0E7] sm:text-base">
                         {item.q}
                       </span>
                       <ChevronDown
@@ -623,7 +688,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                       />
                     </button>
                     {openFaq === idx && (
-                      <p className="mt-3 text-sm leading-relaxed text-zinc-400">{item.a}</p>
+                      <p className="mt-3 text-sm leading-relaxed text-[#A6A39B]">{item.a}</p>
                     )}
                   </div>
                 ))}
@@ -635,13 +700,13 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
         {activePage === 'features' && (
           <section className="mx-auto max-w-7xl px-6 py-16">
             <div className="max-w-3xl">
-              <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
+              <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
                 Capabilities &amp; Multi-Agent Architecture
               </p>
-              <h1 className="mt-3 font-display text-4xl font-bold text-white">
+              <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">
                 Eleven Specialist Agents Under One Command Core
               </h1>
-              <p className="mt-4 text-base leading-relaxed text-zinc-300">
+              <p className="mt-4 text-base leading-relaxed text-[#A6A39B]">
                 IRNIX routes voice, desktop, and mobile directives through Understand → Plan → Permission Check → Execute → Result while keeping sensitive capabilities explicitly gated.
               </p>
             </div>
@@ -650,96 +715,36 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               {IRNIX_AGENTS.map((agent) => (
                 <div
                   key={agent.id}
-                  className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#0b0e12] p-6"
+                  className="flex flex-col justify-between rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-6"
                 >
                   <div>
-                    <div className="flex items-center justify-between text-xs text-zinc-400">
+                    <div className="flex items-center justify-between text-xs text-[#A6A39B]">
                       <span className="font-mono font-medium text-[#C6A052]">{agent.shortTitle}</span>
                       <span>Default {agent.defaultRisk} Risk</span>
                     </div>
-                    <h2 className="mt-2 font-display text-lg font-semibold text-white">{agent.name}</h2>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">{agent.description}</p>
+                    <h2 className="mt-2 font-display text-lg font-semibold text-[#F4F0E7]">{agent.name}</h2>
+                    <p className="mt-2 text-sm leading-relaxed text-[#A6A39B]">{agent.description}</p>
                   </div>
-                  <div className="mt-5 border-t border-white/10 pt-3 text-xs text-zinc-300">
+                  <div className="mt-5 border-t border-[rgba(198,160,82,0.14)] pt-3 text-xs text-[#F4F0E7]/85">
                     {agent.capabilities.join(' · ')}
                   </div>
                 </div>
               ))}
             </div>
 
-            <section className="mt-16 rounded-2xl border border-[#C6A052]/20 bg-gradient-to-br from-[#0b1512] via-[#090d10] to-[#0b0e12] p-7 md:p-10">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-full border border-[#C6A052]/30 bg-[#C6A052]/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#C6A052]">
-                  Windows 10/11 · x64 only
-                </span>
-                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-200">
-                  In development
-                </span>
-              </div>
-              <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:items-start">
-                <div>
-                  <p className="font-mono text-xs uppercase tracking-wider text-[#C6A052]">IRNIX SHUT · New Windows product</p>
-                  <h2 className="mt-3 font-display text-3xl font-bold text-white md:text-4xl">IRNIX OS</h2>
-                  <p className="mt-4 text-sm leading-relaxed text-zinc-300">
-                    A Windows desktop customization and productivity layer built on top of Windows 10/11. IRNIX OS does not replace Windows, install a Linux distribution, or provide a separate operating-system image.
-                  </p>
-                  <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                    The existing IRNIX terminal remains the command interface. Use <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[#C6A052]">/os check</code> for a read-only hardware preflight. The Genesis Control Center prototype also supports local preference backup/restore and read-only detection and launch of existing Windhawk and Rainmeter installations; it does not apply Windows shell changes or install third-party mods.
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                    Installation will remain unavailable until a signed, integrity-verified Windows installer, persistent production storage, and the account-bound coupon activation flow are deployed and tested.
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
-                    <h3 className="font-semibold text-white">IRNIX Shell</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Dock and taskbar, launcher, window layouts, workspaces, multi-monitor support, themes, wallpapers and widgets.</p>
-                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Planned module</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
-                    <h3 className="font-semibold text-white">IRNIX TE</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Windhawk-based mod management with compatibility checks, logs, safe mode and rollback.</p>
-                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Integration planned</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
-                    <h3 className="font-semibold text-white">IRNIX Rainmeter</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Manage Rainmeter skins, imports, activation, positioning, refresh and removal.</p>
-                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Integration planned</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
-                    <h3 className="font-semibold text-white">IRNIX OS Hub</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">Compatibility, profiles, backups, updates, permissions, audit logs and recovery controls.</p>
-                    <p className="mt-3 font-mono text-[10px] uppercase text-amber-200">Planned module</p>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-8 border-t border-white/10 pt-6">
-                <h3 className="font-display text-lg font-semibold text-white">Initial compatibility targets</h3>
-                <div className="mt-3 grid gap-3 text-xs text-zinc-300 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Platform</span><strong className="mt-1 block text-white">Windows 10 / 11</strong></div>
-                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Architecture</span><strong className="mt-1 block text-white">64-bit x86</strong></div>
-                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">Memory</span><strong className="mt-1 block text-white">4 GB minimum · 8 GB recommended</strong></div>
-                  <div className="rounded-lg bg-black/25 p-3"><span className="block text-zinc-500">System drive</span><strong className="mt-1 block text-white">10 GB free space target</strong></div>
-                </div>
-                <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-                  No OS installer, versioned release, coupon redemption, or download is being advertised as available yet. The release page will be enabled only after signed artifacts, SHA-256 verification, backup/rollback, and server-side activation are implemented and tested.
-                </p>
-              </div>
-            </section>
-
-            <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[rgba(198,160,82,0.24)] bg-[#171819] p-6">
               <div>
-                <h3 className="font-display text-lg font-semibold text-white">
+                <h3 className="font-display text-lg font-semibold text-[#F4F0E7]">
                   Test live multi-agent routing and Device Connector in Studio
                 </h3>
-                <p className="mt-1 text-sm text-zinc-400">
+                <p className="mt-1 text-sm text-[#A6A39B]">
                   Pair devices, build custom agents, and audit every execution step.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onLaunchStudio('agents')}
-                className="rounded-lg bg-[#C6A052] px-5 py-2.5 text-sm font-semibold text-[#050607] hover:brightness-110"
+                className="irnix-transition rounded-lg bg-[#C6A052] px-5 py-2.5 text-sm font-semibold text-[#080909] hover:bg-[#E4C783]"
               >
                 Open Agents Studio
               </button>
@@ -748,461 +753,22 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
         )}
 
         {activePage === 'download' && (
-          <section className="mx-auto max-w-6xl px-6 py-16">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-3xl">
-                <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">
-                  Official IRNIX Distribution Center
-                </p>
-                <h1 className="mt-3 font-display text-4xl font-bold text-white">
-                  Download IRNIX CAPITAL &amp; IRNIX RIVALRI
-                </h1>
-                <p className="mt-3 text-base leading-relaxed text-zinc-300">
-                  Direct EXE and APK links are governed by Administrator Release Settings with SHA-256 verification. Never guess or fabricate installer links—unconfigured releases explicitly prompt admin configuration.
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-[#0b0e12] px-3.5 py-2 font-mono text-xs text-zinc-400">
-                Detected OS:{' '}
-                <span className="text-[#C6A052] uppercase">{visitorPlatform}</span>
-              </div>
-            </div>
-
-            {/* Official Two-Product Direct Distribution Cards */}
-            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {/* IRNIX CAPITAL (.exe) */}
-              <div
-                className={`flex flex-col justify-between rounded-xl border bg-[#0b0e12] p-7 ${
-                  visitorPlatform === 'windows' ? 'border-[#C6A052]/50' : 'border-white/15'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#C6A052]">
-                      <Laptop className="h-4 w-4" />
-                      IRNIX CAPITAL · Windows (.exe)
-                    </span>
-                    <span className="font-mono text-zinc-400">v{distConfig.capitalVersion}</span>
-                  </div>
-                  <h2 className="mt-3 font-display text-2xl font-bold text-white">
-                    Windows Desktop Application
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                    {distConfig.capitalReleaseNotes}
-                  </p>
-                  {distConfig.capitalSizeLabel && (
-                    <div className="mt-3 font-mono text-xs text-zinc-400">
-                      Package Size: {distConfig.capitalSizeLabel}
-                    </div>
-                  )}
-                  {distConfig.capitalSha256 && (
-                    <div className="mt-2 rounded border border-white/10 bg-[#050607] p-2 font-mono text-[11px] break-all text-zinc-400">
-                      SHA-256: <span className="text-zinc-200">{distConfig.capitalSha256}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 space-y-3">
-                  {distConfig.capitalExeUrl ? (
-                    <a
-                      href={distConfig.capitalExeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
-                    >
-                      <Download className="h-4 w-4" />
-                      <span>Download IRNIX CAPITAL (.exe)</span>
-                    </a>
-                  ) : (
-                    <div className="space-y-2.5 rounded-lg border border-[#e11d48]/40 bg-[#e11d48]/10 p-3.5 text-xs">
-                      <div className="font-mono font-bold text-rose-200">
-                        [ADMIN CONFIGURATION REQUIRED]
-                      </div>
-                      <p className="text-zinc-300">
-                        No signed Windows EXE download URL is configured yet. Set an HTTPS release URL inside Studio App Distribution settings.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchStudio('distribution')}
-                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#C6A052]/50"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-[#C6A052]" />
-                        <span>Configure EXE URL</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* IRNIX RIVALRI (.apk) */}
-              <div
-                className={`flex flex-col justify-between rounded-xl border bg-[#0b0e12] p-7 ${
-                  visitorPlatform === 'android' ? 'border-[#C6A052]/50' : 'border-white/15'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 font-mono font-semibold uppercase text-[#C6A052]">
-                      <Smartphone className="h-4 w-4" />
-                      IRNIX RIVALRI · Android (.apk)
-                    </span>
-                    <span className="font-mono text-zinc-400">v{distConfig.rivalriVersion}</span>
-                  </div>
-                  <h2 className="mt-3 font-display text-2xl font-bold text-white">
-                    Android Mobile Companion
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                    {distConfig.rivalriReleaseNotes}
-                  </p>
-                  {distConfig.rivalriSizeLabel && (
-                    <div className="mt-3 font-mono text-xs text-zinc-400">
-                      Package Size: {distConfig.rivalriSizeLabel}
-                    </div>
-                  )}
-                  {distConfig.rivalriSha256 && (
-                    <div className="mt-2 rounded border border-white/10 bg-[#050607] p-2 font-mono text-[11px] break-all text-zinc-400">
-                      SHA-256: <span className="text-zinc-200">{distConfig.rivalriSha256}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 space-y-3">
-                  {distConfig.rivalriApkUrl ? (
-                    <a
-                      href={distConfig.rivalriApkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-5 py-3 text-sm font-semibold text-[#050607] hover:brightness-110"
-                    >
-                      <Download className="h-4 w-4" />
-                      <span>Download IRNIX RIVALRI (.apk)</span>
-                    </a>
-                  ) : (
-                    <div className="space-y-2.5 rounded-lg border border-[#e11d48]/40 bg-[#e11d48]/10 p-3.5 text-xs">
-                      <div className="font-mono font-bold text-rose-200">
-                        [ADMIN CONFIGURATION REQUIRED]
-                      </div>
-                      <p className="text-zinc-300">
-                        No verified Android APK download URL is configured yet. Set an HTTPS APK release URL inside Studio App Distribution settings.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchStudio('distribution')}
-                        className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-[#050607] px-3 py-1.5 text-xs font-medium text-white hover:border-[#C6A052]/50"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-[#C6A052]" />
-                        <span>Configure APK URL</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* One-Command Global PowerShell Installer Panel */}
-            <div className="mt-8 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Terminal className="h-5 w-5 text-[#C6A052]" />
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-white">
-                      Global One-Command PowerShell Installer
-                    </h2>
-                    <p className="text-xs text-zinc-400">
-                      Registers global <code className="font-mono text-[#C6A052]">irnix</code> &amp; <code className="font-mono text-[#C6A052]">agy</code> CLI commands for Windows PowerShell &amp; CMD.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-white/15 bg-[#050607] p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setInstallChannel('github')}
-                      className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                        installChannel === 'github'
-                          ? 'bg-[#C6A052] text-[#050607]'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      GitHub Releases
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInstallChannel('server')}
-                      className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                        installChannel === 'server'
-                          ? 'bg-[#C6A052] text-[#050607]'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      Direct Host
-                    </button>
-                  </div>
-                  <a
-                    href="/install.ps1"
-                    download="install.ps1"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 text-xs font-medium text-[#C6A052] hover:border-[#C6A052]/50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Inspect install.ps1</span>
-                  </a>
-                </div>
-              </div>
-
-              {installChannel === 'github' && (
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="gh-owner-input" className="block text-[11px] font-medium text-zinc-400">
-                      Your GitHub Username / Organization
-                    </label>
-                    <input
-                      id="gh-owner-input"
-                      type="text"
-                      value={ghOwner}
-                      onChange={(e) => setGhOwner(e.target.value)}
-                      placeholder="e.g. alex-dev"
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-xs text-white placeholder:text-zinc-600"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="gh-repo-input" className="block text-[11px] font-medium text-zinc-400">
-                      GitHub Repository Name
-                    </label>
-                    <input
-                      id="gh-repo-input"
-                      type="text"
-                      value={ghRepo}
-                      onChange={(e) => setGhRepo(e.target.value)}
-                      placeholder="IRNIX-SHUT"
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-xs text-white placeholder:text-zinc-600"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/15 bg-[#050607] px-4 py-3">
-                  <code className="overflow-x-auto font-mono text-sm text-[#C6A052]">
-                    {oneLineCommand}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => copyOneCommand(oneLineCommand)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#C6A052] px-3 py-1.5 text-xs font-semibold text-[#050607] hover:brightness-110"
-                  >
-                    {copiedCmd ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{copiedCmd ? 'Copied' : 'Copy Command'}</span>
-                  </button>
-                </div>
-
-                {installChannel === 'github' && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#050607] px-4 py-2.5">
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-zinc-500">Or directly from latest GitHub Release asset:</div>
-                      <code className="block overflow-x-auto font-mono text-xs text-zinc-300">
-                        {githubReleaseCommand}
-                      </code>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyOneCommand(githubReleaseCommand)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#C6A052] hover:border-[#C6A052]/50"
-                    >
-                      <Copy className="h-3 w-3" />
-                      <span>Copy Release</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Source Bundles & Script Archives */}
-            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-[#0b0e12] p-7">
-                <div>
-                  <div className="flex items-center justify-between text-xs text-[#C6A052]">
-                    <span className="font-mono font-semibold">Desktop + Android Source Bundles</span>
-                    <span className="font-mono">Windows &amp; Android</span>
-                  </div>
-                  <h2 className="mt-3 font-display text-2xl font-bold text-white">
-                    Self-Build Setup &amp; Source Bundles
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                    Complete Windows Electron source, Kotlin Android Studio project (<code className="font-mono text-zinc-200">android-app/</code>), PowerShell installer, and CI workflows.
-                  </p>
-                </div>
-                <div className="mt-6 space-y-3">
-                  <a
-                    href="/api/download/windows-installer"
-                    download="IRNIX-SHUT-Windows-Setup-2.0.0.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#C6A052]/50 bg-[#C6A052]/10 px-5 py-3 text-sm font-semibold text-[#C6A052] transition-colors hover:bg-[#C6A052]/20"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>Download Windows Setup Bundle (.zip)</span>
-                  </a>
-                  <a
-                    href="/api/download/source-zip"
-                    download="IRNIX-SHUT-Source.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#050607] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:border-[#C6A052]/40"
-                  >
-                    <FileCode2 className="h-4 w-4 text-[#C6A052]" />
-                    <span>Download Complete Multi-Platform Source (.zip)</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setWizardOpen(true)}
-                    className="w-full rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-white/25"
-                  >
-                    Preview Installation Wizard
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-[#0b0e12] p-7">
-                <div>
-                  <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span className="font-mono font-semibold text-zinc-200">Portable &amp; Terminal CLI Scripts</span>
-                    <span className="font-mono">x64 + CLI</span>
-                  </div>
-                  <h2 className="mt-3 font-display text-2xl font-bold text-white">
-                    Portable Edition &amp; CLI Installers
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                    Portable USB runtime and standalone PowerShell scripts registering global <code className="font-mono text-zinc-200">irnix</code> and <code className="font-mono text-zinc-200">agy</code> commands with two-terminal pairing.
-                  </p>
-                </div>
-                <div className="mt-6 space-y-3">
-                  <a
-                    href="/api/download/windows-portable"
-                    download="IRNIX-SHUT-Windows-Portable-2.0.0.zip"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-[#10141a] px-5 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-[#C6A052]/40"
-                  >
-                    <Laptop className="h-4 w-4 text-[#C6A052]" />
-                    <span>Download Portable Edition (.zip)</span>
-                  </a>
-                  <a
-                    href="/api/download/setup-script"
-                    download="IRNIX-SHUT-Setup.ps1"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#C6A052]/30"
-                  >
-                    <Terminal className="h-4 w-4 text-[#C6A052]" />
-                    <span>Download Desktop PowerShell Installer (.ps1)</span>
-                  </a>
-                  <a
-                    href="/api/download/cli-setup-script"
-                    download="IRNIX-SHUT-CLI-Install.ps1"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#050607] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-[#C6A052]/30"
-                  >
-                    <Terminal className="h-4 w-4 text-[#C6A052]" />
-                    <span>Download CLI PowerShell Installer (irnix &amp; agy)</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Automated CI Compile Matrix */}
-            <div className="mt-8 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
-              <h3 className="font-display text-lg font-semibold text-white">
-                Automated CI Build Targets (.exe &amp; .apk via GitHub Actions)
-              </h3>
-              <p className="mt-2 text-sm text-zinc-400">
-                Pushing to GitHub runs <code className="font-mono text-[#C6A052]">.github/workflows/windows-build.yml</code> (<code className="font-mono">windows-latest</code>) and <code className="font-mono text-[#C6A052]">.github/workflows/android-build.yml</code> (<code className="font-mono">ubuntu-latest</code> + Android SDK 35) to compile real signed-ready installers cleanly:
-              </p>
-              <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
-                {[
-                  { file: 'IRNIX-SHUT-Setup-x64.exe', role: 'IRNIX CAPITAL Installer' },
-                  { file: 'IRNIX-SHUT-Portable-x64.exe', role: 'IRNIX CAPITAL Portable' },
-                  { file: 'IRNIX-RIVALRI-debug.apk', role: 'IRNIX RIVALRI Android APK' },
-                  { file: 'IRNIX-SHUT-CLI-Setup-x64.exe', role: 'CLI Installer (irnix & agy)' },
-                  { file: 'IRNIX-SHUT-CLI-Portable-x64.exe', role: 'Standalone irnix.exe' },
-                  { file: 'IRNIX-SHUT-AGY-Portable-x64.exe', role: 'Standalone agy.exe' },
-                ].map((target) => (
-                  <div key={target.file} className="rounded-lg border border-white/10 bg-[#050607] p-3">
-                    <div className="font-mono font-semibold text-[#C6A052] break-all">{target.file}</div>
-                    <div className="mt-1 text-zinc-400">{target.role}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Live Release Manifest & SHA-256 Verification Matrix */}
-            <div className="mt-8 rounded-xl border border-white/15 bg-[#0b0e12] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-lg font-semibold text-white">
-                    Verified Release Manifest &amp; SHA-256 Checksums
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    Live data from <code className="font-mono text-[#C6A052]">/api/releases/manifest.json</code> · Channel: {manifest?.channel || 'stable'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <a
-                    href="/api/releases/manifest.json"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#C6A052] hover:border-[#C6A052]/50"
-                  >
-                    <Globe className="h-3.5 w-3.5" />
-                    <span>manifest.json</span>
-                  </a>
-                  <a
-                    href="/api/releases/SHA256SUMS.txt"
-                    download="SHA256SUMS.txt"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#050607] px-3 py-1.5 font-mono text-[#C6A052] hover:border-[#C6A052]/50"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>SHA256SUMS.txt</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-white/10 text-zinc-400">
-                      <th className="py-2 pr-4 font-medium">Artifact</th>
-                      <th className="py-2 pr-4 font-medium">Size</th>
-                      <th className="py-2 pr-4 font-medium">SHA-256 Digest</th>
-                      <th className="py-2 text-right font-medium">Verify</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {(manifest?.artifacts || []).map((art) => (
-                      <tr key={art.id} className="text-zinc-300">
-                        <td className="py-2.5 pr-4">
-                          <a href={art.url} className="font-mono font-semibold text-[#C6A052] hover:underline">
-                            {art.filename}
-                          </a>
-                          <div className="text-[11px] text-zinc-500">{art.description}</div>
-                        </td>
-                        <td className="py-2.5 pr-4 font-mono text-zinc-400">
-                          {(art.sizeBytes / 1024).toFixed(1)} KB
-                        </td>
-                        <td className="py-2.5 pr-4 font-mono text-[11px] text-zinc-400 break-all">
-                          {art.sha256}
-                        </td>
-                        <td className="py-2.5 text-right">
-                          <a
-                            href={art.sha256Url}
-                            download={`${art.filename}.sha256`}
-                            className="font-mono text-[#C6A052] hover:underline"
-                          >
-                            .sha256
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
+          <DownloadCenter
+            firebaseUser={firebaseUser}
+            isAdmin={isAdmin}
+            onNavigate={handleNav}
+            onLaunchStudio={onLaunchStudio}
+            onOpenWizard={() => setWizardOpen(true)}
+            onDownloadLogged={onRefreshProfile}
+          />
         )}
 
         {activePage === 'docs' && (
           <section className="mx-auto max-w-5xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Technical Documentation</p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+              Technical Documentation
+            </p>
+            <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">
               Setup, Device Connector &amp; Terminal Reference
             </h1>
             <div className="mt-10 space-y-6">
@@ -1240,12 +806,12 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
               ].map((doc) => {
                 const Icon = doc.icon;
                 return (
-                  <div key={doc.title} className="rounded-xl border border-white/10 bg-[#0b0e12] p-6">
+                  <div key={doc.title} className="rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-6">
                     <div className="flex items-center gap-3">
                       <Icon className="h-5 w-5 text-[#C6A052]" />
-                      <h2 className="font-display text-xl font-semibold text-white">{doc.title}</h2>
+                      <h2 className="font-display text-xl font-semibold text-[#F4F0E7]">{doc.title}</h2>
                     </div>
-                    <p className="mt-3 text-sm leading-relaxed text-zinc-300">{doc.body}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#A6A39B]">{doc.body}</p>
                   </div>
                 );
               })}
@@ -1253,20 +819,20 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
           </section>
         )}
 
-        {activePage === 'onekey' && <OneKeyPortal />}
-
         {activePage === 'about' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">About IRNIX AI Ecosystem</p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+              About IRNIX AI Ecosystem
+            </p>
+            <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">
               Transparent Cross-Device Intelligence for PC &amp; Mobile
             </h1>
-            <div className="mt-8 space-y-5 text-base leading-relaxed text-zinc-300">
+            <div className="mt-8 space-y-5 text-base leading-relaxed text-[#A6A39B]">
               <p>
-                IRNIX was engineered around strict transparency: a personal AI assistant across Windows (<strong className="text-white">IRNIX CAPITAL</strong>) and Android (<strong className="text-white">IRNIX RIVALRI</strong>) should operate exclusively with explicit consent, real cryptographic handshakes, and inspectable audit records.
+                IRNIX was engineered around strict transparency: a personal AI assistant across Windows (<strong className="text-[#F4F0E7]">IRNIX CAPITAL</strong>) and Android (<strong className="text-[#F4F0E7]">IRNIX RIVALRI</strong>) should operate exclusively with explicit consent, real cryptographic handshakes, and inspectable audit records.
               </p>
               <p>
-                On Windows, IRNIX CAPITAL isolates desktop automation inside Electron with <code className="font-mono text-[#C6A052]">contextIsolation</code>, SQLite persistence, and DPAPI key encryption. On Android, IRNIX RIVALRI operates inside native Android 10+ <code className="font-mono text-[#C6A052]">MediaProjection</code>, <code className="font-mono text-[#C6A052]">AccessibilityService</code>, and <code className="font-mono text-[#C6A052]">CallScreeningService</code> OS sandboxes.
+                On Windows, IRNIX CAPITAL isolates desktop automation inside Electron with <code className="font-mono text-[#E4C783]">contextIsolation</code>, SQLite persistence, and DPAPI key encryption. On Android, IRNIX RIVALRI operates inside native Android 10+ <code className="font-mono text-[#E4C783]">MediaProjection</code>, <code className="font-mono text-[#E4C783]">AccessibilityService</code>, and <code className="font-mono text-[#E4C783]">CallScreeningService</code> OS sandboxes.
               </p>
             </div>
           </section>
@@ -1274,11 +840,11 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'faq' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Support</p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">Support</p>
+            <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">
               Frequently Asked Questions
             </h1>
-            <div className="mt-10 divide-y divide-white/10 rounded-xl border border-white/15 bg-[#0b0e12]">
+            <div className="mt-10 divide-y divide-[rgba(198,160,82,0.14)] rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#101112]">
               {FAQ_ITEMS.map((item, idx) => (
                 <div key={item.q} className="p-6">
                   <button
@@ -1287,7 +853,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                     className="flex w-full items-center justify-between gap-4 text-left"
                   >
-                    <span className="font-display text-base font-semibold text-white">{item.q}</span>
+                    <span className="font-display text-base font-semibold text-[#F4F0E7]">{item.q}</span>
                     <ChevronDown
                       className={`h-4 w-4 shrink-0 text-[#C6A052] transition-transform ${
                         openFaq === idx ? 'rotate-180' : ''
@@ -1295,7 +861,7 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
                     />
                   </button>
                   {openFaq === idx && (
-                    <p className="mt-3 text-sm leading-relaxed text-zinc-400">{item.a}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#A6A39B]">{item.a}</p>
                   )}
                 </div>
               ))}
@@ -1305,32 +871,40 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
 
         {activePage === 'privacy' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Legal · Updated December 2026</p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white">Privacy Policy</h1>
-            <div className="mt-8 space-y-5 text-sm leading-relaxed text-zinc-300">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+              Legal · Updated December 2026
+            </p>
+            <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">Privacy Policy</h1>
+            <div className="mt-8 space-y-5 text-sm leading-relaxed text-[#A6A39B]">
               <p>
-                <strong className="text-white">1. Local-First Data Storage:</strong> Conversations, personal memories, automation routines, and device audit logs stay in SQLite (<code className="font-mono text-[#C6A052]">irnix_shut.db</code>) under your control.
+                <strong className="text-[#F4F0E7]">1. Local-First Data Storage:</strong> Conversations, personal memories, automation routines, and device audit logs stay in SQLite (<code className="font-mono text-[#E4C783]">irnix_shut.db</code>) under your control.
               </p>
               <p>
-                <strong className="text-white">2. Zero Covert Screen or Mic Capture:</strong> Voice capture and Android <code className="font-mono text-[#C6A052]">MediaProjection</code> stream only when explicitly authorized by you with visible foreground indicators and instant stop controls.
+                <strong className="text-[#F4F0E7]">2. Zero Covert Screen or Mic Capture:</strong> Voice capture and Android <code className="font-mono text-[#E4C783]">MediaProjection</code> stream only when explicitly authorized by you with visible foreground indicators and instant stop controls.
               </p>
               <p>
-                <strong className="text-white">3. Credential Protection:</strong> Paired device tokens verify using HMAC digests, and desktop secrets are sealed via Windows DPAPI.
+                <strong className="text-[#F4F0E7]">3. Credential Protection:</strong> Paired device tokens verify using HMAC digests, and desktop secrets are sealed via Windows DPAPI.
               </p>
             </div>
           </section>
         )}
 
+        {activePage === 'onekey' && (
+          <OneKeyPortal isAdmin={isAdmin} onReturnWebsite={() => handleNav('dashboard')} />
+        )}
+
         {activePage === 'terms' && (
           <section className="mx-auto max-w-4xl px-6 py-16">
-            <p className="font-mono text-xs font-medium uppercase text-[#C6A052]">Legal · Updated December 2026</p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white">Terms of Service</h1>
-            <div className="mt-8 space-y-5 text-sm leading-relaxed text-zinc-300">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-[#C6A052]">
+              Legal · Updated December 2026
+            </p>
+            <h1 className="font-editorial mt-3 text-4xl font-semibold text-[#F4F0E7]">Terms of Service</h1>
+            <div className="mt-8 space-y-5 text-sm leading-relaxed text-[#A6A39B]">
               <p>
-                <strong className="text-white">1. Authorized Devices Only:</strong> IRNIX CAPITAL and IRNIX RIVALRI may only be paired across computers and mobile phones you own or are authorized to administer.
+                <strong className="text-[#F4F0E7]">1. Authorized Devices Only:</strong> IRNIX CAPITAL and IRNIX RIVALRI may only be paired across computers and mobile phones you own or are authorized to administer.
               </p>
               <p>
-                <strong className="text-white">2. Explicit Permission Governance:</strong> Users are responsible for reviewing Medium/High-risk actions, Accessibility control, and Call Screening rules before confirming execution.
+                <strong className="text-[#F4F0E7]">2. Explicit Permission Governance:</strong> Users are responsible for reviewing Medium/High-risk actions, Accessibility control, and Call Screening rules before confirming execution.
               </p>
             </div>
           </section>
@@ -1338,28 +912,34 @@ export const WebsitePortal: React.FC<WebsitePortalProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-white/10 bg-[#050607]">
+      <footer className="border-t border-[rgba(198,160,82,0.18)] bg-[#080909]">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-6 py-10 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <BrandLogo size={24} />
-            <span className="text-sm font-medium text-zinc-300">
-              IRNIX AI Ecosystem · IRNIX CAPITAL &amp; IRNIX RIVALRI
+            <span className="text-sm font-medium text-[#A6A39B]">
+              IRNIX SHUT · IRNIX CAPITAL (Windows) &amp; IRNIX RIVALRI (Android) with Integrated IRNIX Terminal
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-xs text-zinc-400">
-            <button type="button" onClick={() => handleNav('download')} className="hover:text-[#C6A052]">
+          <div className="flex flex-wrap items-center gap-6 text-xs text-[#A6A39B]">
+            <button type="button" onClick={() => handleNav('onekey')} className="hover:text-[#E4C783]">
+              ONEKEY
+            </button>
+            <button type="button" onClick={() => handleNav('download')} className="hover:text-[#E4C783]">
               Download
             </button>
-            <button type="button" onClick={() => handleNav('docs')} className="hover:text-[#C6A052]">
+            <button type="button" onClick={() => handleNav('docs')} className="hover:text-[#E4C783]">
               Documentation
             </button>
-            <button type="button" onClick={() => handleNav('privacy')} className="hover:text-[#C6A052]">
+            <button type="button" onClick={() => handleNav('about')} className="hover:text-[#E4C783]">
+              About
+            </button>
+            <button type="button" onClick={() => handleNav('privacy')} className="hover:text-[#E4C783]">
               Privacy Policy
             </button>
-            <button type="button" onClick={() => handleNav('terms')} className="hover:text-[#C6A052]">
+            <button type="button" onClick={() => handleNav('terms')} className="hover:text-[#E4C783]">
               Terms of Service
             </button>
-            <span>© 2026 IRNIX</span>
+            <span className="text-[#8F7545]">© 2026 IRNIX SHUT</span>
           </div>
         </div>
       </footer>

@@ -67,16 +67,16 @@ git push origin v2.0.0
 
 This triggers `.github/workflows/windows-build.yml` on **`windows-latest`**, which automatically:
 
-1. Installs dependencies, lints, builds, and runs unit tests (`intentRouter.test.ts`, `distribution.test.ts`, `securityAndWorkflow.test.ts`, `cli.test.ts`).
-2. Compiles **Desktop installers**:
-   - `IRNIX-SHUT-Setup-x64.exe`
-   - `IRNIX-SHUT-Portable-x64.exe`
-3. Compiles standalone Node 22 **CLI Single Executable Applications** (no Node.js installation needed on user PCs) and NSIS installer:
+1. Runs `node scripts/sync-production-config.mjs` (using repository variable `IRNIX_PRODUCTION_URL` if set), installs dependencies, lints, builds, and runs the full test suite (`intentRouter.test.ts`, `distribution.test.ts`, `securityAndWorkflow.test.ts`, `activationAndE2E.test.ts`, `deviceConnector.test.ts`, `cli.test.ts`).
+2. Compiles **IRNIX CAPITAL Windows Desktop installers**:
+   - `IRNIX-CAPITAL-Setup-x64.exe`
+   - `IRNIX-CAPITAL-Portable-x64.exe`
+3. Compiles standalone Node 22 **CLI Single Executable Applications** (no Node.js installation needed on user PCs), smoke-tests them, and builds the NSIS installer:
    - `IRNIX-SHUT-CLI-Portable-x64.exe` (`irnix.exe`)
    - `IRNIX-SHUT-AGY-Portable-x64.exe` (`agy.exe`)
    - `IRNIX-SHUT-CLI-Setup-x64.exe`
    - `IRNIX-SHUT-CLI-Bundle-1.0.0.zip`
-4. Stamps `install.ps1` with your GitHub repository owner & name, generates `SHA256SUMS.txt`, per-file `.sha256` checksums, and `manifest.json`.
+4. Stamps `install.ps1` with your GitHub repository owner & name (BOM-free UTF-8), generates `SHA256SUMS.txt`, per-file `.sha256` checksums, and `manifest.json`.
 5. Publishes the versioned **GitHub Release**.
 
 Wait until the **Build, Verify & Publish Windows Releases** workflow finishes with a green checkmark before announcing public downloads.
@@ -98,7 +98,7 @@ irm https://github.com/yathgamingh-lang/IRNIX-SHUT/releases/latest/download/inst
 ```
 
 ### Option C: Safer Download-and-Verify Method (No Remote Pipe)
-1. Download `IRNIX-SHUT-CLI-Setup-x64.exe` (or `IRNIX-SHUT-Setup-x64.exe`) and `SHA256SUMS.txt` from the GitHub Release page.
+1. Download `IRNIX-SHUT-CLI-Setup-x64.exe` (or `IRNIX-CAPITAL-Setup-x64.exe`) and `SHA256SUMS.txt` from the GitHub Release page.
 2. Verify hash in PowerShell:
    ```powershell
    Get-FileHash .\IRNIX-SHUT-CLI-Setup-x64.exe -Algorithm SHA256
@@ -116,3 +116,14 @@ Open a fresh PowerShell window anywhere (e.g., `C:\Windows\System32`):
 3. Complete **Continue with Google** via Firebase Authentication in your browser.
 4. Confirm `IRNIX SHUT CLI 1.0.0` shows your real Gmail and `IRNIX >`.
 5. Test future verified updates with **`irnix update`**.
+
+## Sync the latest AI Studio ZIP from Windows
+
+The GitHub connector cannot upload a 100+ MB archive as a single source update. To transfer the complete source without re-uploading it to ChatGPT, use `scripts/sync-latest-zip-to-github.ps1` on the Windows PC that has the ZIP:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\sync-latest-zip-to-github.ps1 -ZipPath '.\irnix-shut-ai (8)-repaired.zip'
+```
+
+The script clones `main`, pushes a backup branch first, mirrors the ZIP source while excluding `.aistudio` caches/build outputs/secrets, removes the legacy ONEKEY Android helper and its APK workflow, preserves the RIVALRI Android workflow, then performs a normal fast-forward push. It never force-pushes. GitHub Actions and Render auto-deploy run after the push.

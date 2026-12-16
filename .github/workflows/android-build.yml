@@ -3,6 +3,8 @@ name: Build IRNIX RIVALRI Android APK
 on:
   push:
     branches: [ main ]
+    tags:
+      - 'rivalri-v*'
     paths:
       - 'android-app/**'
       - '.github/workflows/android-build.yml'
@@ -10,7 +12,16 @@ on:
     branches: [ main ]
     paths:
       - 'android-app/**'
+      - '.github/workflows/android-build.yml'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional version tag (e.g. rivalri-v1.0.1) to publish to GitHub Releases"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   build-android:
@@ -29,32 +40,73 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Run RIVALRI unit tests and compile Debug APK
+      - name: Sync central production HTTPS config
+        working-directory: .
+        env:
+          IRNIX_PRODUCTION_URL: ${{ vars.IRNIX_PRODUCTION_URL }}
+        run: node scripts/sync-production-config.mjs
+
+      - name: Run Unit Tests & Compile IRNIX RIVALRI Debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Check Android Signing Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "ANDROID_SIGNING_READY=true" >> "$GITHUB_ENV"
+          else
+            echo "ANDROID_SIGNING_READY=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compile Signed Release APK (when all signing secrets configured)
+        if: env.ANDROID_SIGNING_READY == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_TMP="${{ runner.temp }}/rivalri-release.jks"
+          trap 'rm -f "$KEYSTORE_TMP"' EXIT
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$KEYSTORE_TMP"
+          ANDROID_KEYSTORE_PATH="$KEYSTORE_TMP" gradle :app:assembleRelease --stacktrace
 
       - name: Verify APK Artifact & Generate SHA-256
         run: |
+          set -e
           test -s app/build/outputs/apk/debug/app-debug.apk
           mkdir -p dist-apk
           cp app/build/outputs/apk/debug/app-debug.apk dist-apk/IRNIX-RIVALRI-debug.apk
-          cd dist-apk && sha256sum IRNIX-RIVALRI-debug.apk > IRNIX-RIVALRI-debug.apk.sha256
+          if [ "${ANDROID_SIGNING_READY}" = "true" ]; then
+            test -s app/build/outputs/apk/release/app-release.apk
+            cp app/build/outputs/apk/release/app-release.apk dist-apk/IRNIX-RIVALRI-release.apk
+          fi
+          cd dist-apk && sha256sum *.apk > SHA256SUMS.txt
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: irnix-rivalri-android-apk
-          path: |
-            android-app/dist-apk/IRNIX-RIVALRI-debug.apk
-            android-app/dist-apk/IRNIX-RIVALRI-debug.apk.sha256
+          path: android-app/dist-apk/*
+
+      - name: Publish RIVALRI APK Release
+        if: startsWith(github.ref, 'refs/tags/rivalri-v') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "IRNIX RIVALRI ${{ github.event.inputs.release_tag || github.ref_name }}"
+          generate_release_notes: true
+          files: android-app/dist-apk/*
+

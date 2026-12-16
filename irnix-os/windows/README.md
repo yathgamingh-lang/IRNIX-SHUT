@@ -1,55 +1,74 @@
-# IRNIX OS — Windows Edition (Genesis development)
+# IRNIX OS for Windows 10 & Windows 11
 
-IRNIX OS is a Windows-only desktop customization and productivity layer. It is not a bootable Linux distribution, does not replace Windows, and does not provide an OS image.
+IRNIX OS is the Windows customization, telemetry, and productivity layer inside the **IRNIX SHUT** ecosystem (`irnix-os/windows/`).
 
-## Current working foundation
+It provides a reversible desktop command layer on top of Windows 10 and Windows 11—never replacing `explorer.exe` or altering core Windows shell registration keys.
 
-- Electron-based Windows Control Center prototype.
-- Read-only Windows hardware preflight: OS build, architecture, CPU, logical cores, RAM, system-drive free space, GPU names, and administrator status.
-- Local settings storage for theme preference, dock preference, animation preference, workspace count, and wallpaper preference.
-- Local settings backup/restore with replacement recovery; this covers IRNIX preferences only, not Windows system files or registry state.
-- Read-only detection of common Windhawk and Rainmeter installation paths, with explicit buttons to launch an already-installed app; it does not install, enable, configure, or remove third-party mods or skins.
-- IPC is restricted to the packaged local UI. Renderer has no Node.js integration; context isolation, sandboxing, a restrictive Content Security Policy, and blocked popup navigation are enabled.
-- Pull request CI builds an unsigned development installer and stores it as a short-lived Actions artifact. It is not a public or production release.
+## Key Capabilities
 
-## Current limitations
+1. **Electron Desktop Experience & Launcher**
+   - Branded IRNIX OS desktop stage, live telemetry bar, dock pinning (`bottom` / `left` / `right`), wallpaper themes or custom local image picker, and density settings.
+   - Start Menu-style searchable application launcher combining allowlisted Windows tools, File Explorer folder shortcuts (`This PC`, `Desktop`, `Documents`, `Downloads`, `Pictures`), and safe read-only Windows Start Menu `.lnk` discovery.
+   - System tray integration and explicit **Return to Windows Desktop** minimize/hide workflow.
 
-The saved dock, animation, workspace, and wallpaper options are preferences only; this prototype does not replace the Windows taskbar, change Windows shell files, create virtual desktops, or install system modifications. IRNIX TE/Windhawk mod management and IRNIX Rainmeter skin management are not implemented; only read-only presence detection is available. The Hub catalog, signed installer, account login inside the desktop app, production coupon activation, Windows-level backup/rollback, and release updater are not yet available.
+2. **IRNIX TE / Windhawk Management**
+   - Local Windhawk binary detection, Windows PE version lookup, and `.wh.cpp` mod metadata parsing (`@name`, `@version`, `@author`, `@description`, registry `Disabled` state).
+   - Verified mod enable/disable and mod uninstall with explicit user confirmation and automatic pre-change configuration backup.
+   - Transparent capability matrix distinguishing supported local controls from intentionally unsupported actions (no unverified online mod script downloading or shell DLL injection).
 
-The existing IRNIX terminal remains the entry point. `/os` runs the Windows compatibility workflow. `/os install` intentionally remains unavailable until a signed, SHA-256-verifiable installer release and production activation flow exist.
+3. **Rainmeter Studio**
+   - Local Rainmeter detection (`Rainmeter.exe`, `Rainmeter.ini`, active skin `[Section] Active=1` state, and `SkinsPath` directory enumeration).
+   - Confirmed skin activation, deactivation, and refresh strictly via documented `Rainmeter.exe` CLI verbs (`!ActivateConfig`, `!DeactivateConfig`, `!Refresh`).
 
-## Build locally on Windows 10/11 x64
+4. **IRNIX OS Control Center**
+   - Real Node `os` + read-only Windows CIM telemetry: Windows Edition/Build, Administrator elevation status, CPU model & live utilization, RAM breakdown, GPU & driver version, fixed NTFS/FAT32 drives, top processes, Windows startup entries, battery status, network interfaces, and allowlisted `ms-settings:` shortcuts.
+   - Non-Windows or missing telemetry fields display explicit unavailable reasons instead of fabricated metrics.
+
+5. **Safe Performance Engine**
+   - Rule-based bottleneck indicators derived directly from live hardware telemetry, temp cache footprint, and backup freshness.
+   - User-Temp-only scanner and cleanup engine (`%TEMP%`, `%LOCALAPPDATA%\Temp`) with pre-clean preview, explicit confirmation, locked-file resilience, and before/after file and byte counts. Protected folders (`Windows`, `System32`, `Documents`, `Downloads`, `Desktop`) are blocked.
+
+6. **Backup & Recovery Engine**
+   - Captures IRNIX OS preferences, Windhawk config files, and Rainmeter settings (not a full Windows OS recovery image).
+   - Stores manifests with timestamp, version, file metadata, and SHA-256 checksums.
+   - Pre-restore verification, restore preview, explicit confirmation, automatic pre-restore snapshot, and automatic rollback if a file write fails mid-restore.
+
+7. **Firebase Account & Device Activation**
+   - Shares IRNIX SHUT Firebase Authentication (`AuthGateScreen`) and `/api/activation/*` device license APIs with Electron `safeStorage` (Windows DPAPI) token protection.
+
+## Requirements & Build Commands
+
+- **Target OS**: Windows 10 (Build 10240+) and Windows 11 (x64)
+- **Runtime (source build)**: Node.js 20+ LTS and npm
 
 ```powershell
-cd irnix-os/windows
+cd irnix-os\windows
 npm install
-npm run dist
+node scripts\generate-icons.mjs
+npm run lint
+npm test
+npm run build
+npm run build:electron
+npm run build:win
 ```
 
-The unsigned development installer is written to `dist/`.
+### Outputs (`npm run build:win`)
 
-## Safety and upstream licensing
+- `release/IRNIX-OS-Setup-x64.exe` — NSIS per-user installer (`installer/installer.nsh` checks Win10+, preserves user AppData configs across upgrades, and cleans interrupted-install locks)
+- `release/IRNIX-OS-Portable-x64.exe` — Standalone portable x64 Windows executable
 
-No Windows Defender, UAC, Windows Update, or security service is disabled. System-level modifications must require explicit user approval and provide backup, audit logs, safe mode, and rollback before they are enabled.
+### PowerShell Guided Source Installer
 
-Do not copy upstream projects and merely rename their branding. Before bundling or modifying Windhawk, Rainmeter, Seelen UI, or other upstream projects, preserve their notices and comply with their licenses and source-offer obligations.
+Compatible with Windows PowerShell 5.1 and PowerShell 7+:
 
+```powershell
+powershell -ExecutionPolicy Bypass -File irnix-os\windows\installer\IRNIX-OS-Setup.ps1
+```
 
-## Added local integrations (development branch)
+## Security Model
 
-- Windhawk 2.x CLI discovery and JSON mod inventory, catalog install by explicit mod ID, enable/disable/update, and confirmed removal. This requires a Windhawk build that includes `windhawk-cli.exe`; older builds fall back to unavailable status rather than pretending to manage mods.
-- Rainmeter skin discovery from the standard Documents folder, activate/deactivate using Rainmeter bangs, and launch the official `.rmskin` installer after the user chooses a package.
-- Windows System Restore point request and the native System Restore UI. Restore-point creation can require an elevated app and Windows System Protection to be enabled.
-- Shortcuts to the native Windows Personalization and Colors settings.
-- These are local Windows-only actions; the hosted website cannot execute them on a user's PC. They still require testing on supported Windows hardware.
-
-## Signing
-
-The Windows CI can sign the installer only when repository secrets `WINDOWS_CERTIFICATE_PFX` (base64-encoded PFX) and `WINDOWS_CERTIFICATE_PASSWORD` are configured. Without those secrets CI intentionally produces an unsigned development artifact and labels it as such. No certificate or private key is committed to this repository.
-
-## Backup and recovery boundary
-
-The existing preferences backup remains an IRNIX settings backup, not a full Windows image. The added System Restore integration can create a Windows restore point and open Windows' own restore workflow, but it is not a substitute for a tested full-volume/system-image backup to a separate physical drive. A production full-image backup/restore flow must be tested on the target PC and must never silently overwrite user data.
-
-
-- Full Windows image backup: lists NTFS volumes on a separate physical disk and invokes Windows `wbadmin` to back up the system volume plus all critical volumes. It requires an elevated IRNIX OS process, an eligible external disk, and sufficient free space. Restore is performed through Windows Recovery Environment / System Image Recovery; the desktop app does not attempt to overwrite the running OS.
+- Electron `BrowserWindow`: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
+- Strict IPC sender verification (`event.senderFrame === mainWindow.webContents.mainFrame` + origin check).
+- Strict navigation block (`will-navigate` + `setWindowOpenHandler(() => ({ action: 'deny' }))`).
+- `execFile` (`shell: false`) everywhere; zero arbitrary PowerShell command strings from renderer input.
+- Note: Authenticode code signing requires an external EV/OV code signing certificate provided in a real Windows CI/release pipeline; unsigned builds should be documented transparently during testing.

@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
-import firebasePublicCfg from '../../firebase-applet-config.json' with { type: 'json' };
 import type { AndroidPermissionsState, CallAutomationRule, ConnectorPlatform } from '../core/types.ts';
 import defaultDeviceConnectorService, {
   interpretMobileCommand,
@@ -8,16 +7,16 @@ import defaultDeviceConnectorService, {
 } from './deviceConnector.ts';
 import type { createDeviceConnectorHub } from './deviceConnectorWs.ts';
 import { getDb } from './db.ts';
-import { getOsCouponRedemption, isOsCouponStorageConfigured } from './osCoupons.ts';
-
-function isLoopbackIp(ipRaw: string): boolean {
-  const ip = ipRaw.replace(/^::ffff:/, '').trim();
-  return ip === '127.0.0.1' || ip === '::1' || ip === 'localhost';
-}
-
-function getClientIp(req: Request): string {
-  return (req.ip || req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
-}
+import { isLoopbackRequest, verifyFirebaseIdToken } from './firebaseAuth.ts';
+import {
+  getOsCouponRedemption,
+  isOsCouponStorageConfigured,
+  type CouponRedemption,
+} from './osCoupons.ts';
+import {
+  getPostgresOsCouponRedemption,
+  isPostgresCouponDatabaseConfigured,
+} from './osCouponsPostgres.ts';
 
 function timingSafeEqualsText(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -35,33 +34,9 @@ export interface ConnectorAuthUser {
 }
 
 export interface ConnectorRouteDeps {
-  verifyFirebaseToken?: (token: string) => Promise<{ uid: string; email?: string; emailVerified?: boolean } | null>;
-}
-
-async function defaultVerifyFirebaseToken(
-  token: string
-): Promise<{ uid: string; email?: string; emailVerified?: boolean } | null> {
-  if (!token || token.length < 40 || !firebasePublicCfg.apiKey) return null;
-  try {
-    const resp = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebasePublicCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: token }),
-        signal: AbortSignal.timeout(8000),
-      }
-    );
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
-    };
-    const u = json.users?.[0];
-    if (!u?.localId) return null;
-    return { uid: u.localId, email: u.email, emailVerified: Boolean(u.emailVerified) };
-  } catch {
-    return null;
-  }
+  verifyFirebaseToken?: (token: string) => Promise<{ uid: string; email?: string | null; emailVerified?: boolean } | null>;
+  getOneKeyRedemption?: (uid: string) => Promise<CouponRedemption | null>;
+  isOneKeyStorageConfigured?: () => boolean;
 }
 
 export function registerDeviceConnectorRoutes(
@@ -70,7 +45,7 @@ export function registerDeviceConnectorRoutes(
   hub: ReturnType<typeof createDeviceConnectorHub>,
   deps: ConnectorRouteDeps = {}
 ): void {
-  const verifyFb = deps.verifyFirebaseToken || defaultVerifyFirebaseToken;
+  const verifyFb = deps.verifyFirebaseToken || ((t: string) => verifyFirebaseIdToken(t));
 
   async function resolveConnectorUser(req: Request): Promise<ConnectorAuthUser | null> {
     const authHeader = String(req.headers.authorization || '');
@@ -103,8 +78,7 @@ export function registerDeviceConnectorRoutes(
     }
 
     // Loopback Local Studio fallback when running directly in local dev
-    const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
-    if (isLoopbackIp(getClientIp(req)) && (hostHeader === 'localhost' || hostHeader === '127.0.0.1')) {
+    if (isLoopbackRequest(req)) {
       const studioUid = String(req.headers['x-irnix-studio-uid'] || '').trim() || 'local-studio-owner';
       const studioEmail = String(req.headers['x-irnix-studio-email'] || '').trim() || null;
       return {
@@ -132,8 +106,7 @@ export function registerDeviceConnectorRoutes(
         return { ok: true, email: fb.email };
       }
     }
-    const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
-    if (isLoopbackIp(getClientIp(req)) && (hostHeader === 'localhost' || hostHeader === '127.0.0.1')) {
+    if (isLoopbackRequest(req)) {
       return { ok: true, email: 'local-studio-admin' };
     }
     return { ok: false };
@@ -142,7 +115,7 @@ export function registerDeviceConnectorRoutes(
   function requireAuth(res: Response, user: ConnectorAuthUser | null): user is ConnectorAuthUser {
     if (!user) {
       res.status(401).json({
-        error: 'Sign in with your IRNIX Google account (or present a valid device connector token) first.',
+        error: 'Sign in with your IRNIX account (or present a valid device connector token) first.',
       });
       return false;
     }
@@ -150,20 +123,64 @@ export function registerDeviceConnectorRoutes(
   }
 
   async function requireOneKeyEntitlement(req: Request, res: Response): Promise<ConnectorAuthUser | null> {
-    const user = await resolveConnectorUser(req);
-    if (!requireAuth(res, user)) return null;
-    if (user.via !== 'firebase' || !user.emailVerified) {
-      res.status(403).json({ error: 'ONEKEY requires a verified Firebase account.' });
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const fb = bearer.length >= 20 ? await verifyFb(bearer) : null;
+    if (!fb?.uid || !fb.email) {
+      res.status(401).json({
+        error: 'Sign in with your IRNIX Firebase account before accessing ONEKEY phone features.',
+      });
       return null;
     }
-    if (!isOsCouponStorageConfigured()) {
-      res.status(503).json({ error: 'ONEKEY feature access is unavailable until durable production coupon storage is configured.' });
+    const user: ConnectorAuthUser = {
+      uid: fb.uid,
+      email: fb.email,
+      emailVerified: Boolean(fb.emailVerified),
+      via: 'firebase',
+    };
+
+    const storageConfigured = deps.isOneKeyStorageConfigured
+      ? deps.isOneKeyStorageConfigured()
+      : isPostgresCouponDatabaseConfigured() || isOsCouponStorageConfigured();
+    if (!storageConfigured) {
+      res.status(503).json({
+        error: 'ONEKEY feature access is unavailable until durable production coupon storage is configured.',
+      });
       return null;
     }
+
     try {
-      const redemption = getOsCouponRedemption(getDb(), user.uid);
-      if (!redemption) {
-        res.status(403).json({ error: 'Redeem a valid ONEKEY promo code before using phone features.' });
+      let hasEntitlement = false;
+      const dbInstance = getDb();
+
+      // 1. Check product_entitlements
+      try {
+        const entRow = dbInstance
+          .prepare(
+            "SELECT id FROM product_entitlements WHERE uid = ? AND product_id IN ('onekey', 'all') AND status = 'active' LIMIT 1"
+          )
+          .get(user.uid);
+        if (entRow) {
+          hasEntitlement = true;
+        }
+      } catch {
+        // Table might be missing in older sqlite schema
+      }
+
+      // 2. Check os_coupons redemption
+      if (!hasEntitlement) {
+        const redemption = deps.getOneKeyRedemption
+          ? await deps.getOneKeyRedemption(user.uid)
+          : isPostgresCouponDatabaseConfigured()
+            ? await getPostgresOsCouponRedemption(user.uid)
+            : getOsCouponRedemption(dbInstance, user.uid);
+        if (redemption) {
+          hasEntitlement = true;
+        }
+      }
+
+      if (!hasEntitlement) {
+        res.status(403).json({ error: 'Redeem a valid ONEKEY promo code or entitlement before using phone features.' });
         return null;
       }
       return user;
@@ -177,10 +194,13 @@ export function registerDeviceConnectorRoutes(
   app.get('/api/onekey/phone/devices', async (req, res) => {
     const user = await requireOneKeyEntitlement(req, res);
     if (!user) return;
-    const devices = service.listPairedDevices(user.uid).map((device) => ({
-      ...device,
-      liveWsConnected: hub.isDeviceConnectedWs(device.deviceId),
-    }));
+    const devices = service
+      .listPairedDevices(user.uid)
+      .filter((device) => device.platform === 'android')
+      .map((device) => ({
+        ...device,
+        liveWsConnected: hub.isDeviceConnectedWs(device.deviceId),
+      }));
     res.setHeader('Cache-Control', 'no-store');
     res.json({ devices });
   });
@@ -197,7 +217,6 @@ export function registerDeviceConnectorRoutes(
       res.status(409).json({ error: 'Pair the Android RIVALRI device before using ONEKEY phone features.' });
       return;
     }
-
     const commandText = typeof req.body?.commandText === 'string' ? req.body.commandText.slice(0, 500) : '';
     const parsed = interpretMobileCommand(commandText);
     const allowedActions = new Set([
@@ -240,7 +259,7 @@ export function registerDeviceConnectorRoutes(
         requiresPermission: 'callScreeningRole',
         resultSummary: missingRole
           ? 'Call rule saved, but Android Call Screening permission must be enabled in RIVALRI.'
-          : 'Call rule saved' + (synced ? ' and synced to the phone' : '; it will sync when the phone reconnects') + '.',
+          : `Call rule saved${synced ? ' and synced to the phone' : '; it will sync when the phone reconnects'}.`,
       });
       res.setHeader('Cache-Control', 'no-store');
       res.json({ command: record, rule, device });
@@ -249,7 +268,7 @@ export function registerDeviceConnectorRoutes(
 
     if (parsed.requiresPermission && !device.permissions[parsed.requiresPermission]) {
       res.status(412).json({
-        error: 'Enable the ' + parsed.requiresPermission + ' permission in IRNIX RIVALRI before using this feature.',
+        error: `Enable the ${parsed.requiresPermission} permission in IRNIX RIVALRI before using this feature.`,
         requiresPermission: parsed.requiresPermission,
       });
       return;
@@ -258,13 +277,18 @@ export function registerDeviceConnectorRoutes(
     const live = hub.isDeviceConnectedWs(device.deviceId);
     if (parsed.actionType === 'screen_start' || parsed.actionType === 'screen_stop') {
       if (!live) {
-        res.status(503).json({ error: 'Open IRNIX RIVALRI on the paired phone and reconnect it before controlling screen sharing.' });
+        res.status(503).json({
+          error: 'Open IRNIX RIVALRI on the paired phone and reconnect it before controlling screen sharing.',
+        });
         return;
       }
       const starting = parsed.actionType === 'screen_start';
-      const sent = hub.broadcastToDevice(device.deviceId, starting
-        ? { type: 'screen_start_requested', quality: 'medium', maxFps: 10 }
-        : { type: 'screen_stop_requested', reason: 'Stopped from IRNIX ONEKEY' });
+      const sent = hub.broadcastToDevice(
+        device.deviceId,
+        starting
+          ? { type: 'screen_start_requested', quality: 'medium', maxFps: 10 }
+          : { type: 'screen_stop_requested', reason: 'Stopped from IRNIX ONEKEY' }
+      );
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         ok: sent,
@@ -278,21 +302,26 @@ export function registerDeviceConnectorRoutes(
       });
       return;
     }
+
     if (parsed.actionType === 'get_status' && !live) {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         command: {
           status: device.online ? 'completed' : 'failed',
-          resultSummary: device.batteryLevel !== null
-            ? 'Last reported telemetry: battery ' + device.batteryLevel + '%' + (device.isCharging ? ' (charging)' : '') + '; connection ' + device.connectionQuality + '.'
-            : 'No recent phone telemetry is available.',
+          resultSummary:
+            device.batteryLevel !== null
+              ? `Last reported telemetry: battery ${device.batteryLevel}%${device.isCharging ? ' (charging)' : ''}; connection ${device.connectionQuality}.`
+              : 'Phone is currently offline and has not reported battery telemetry yet.',
         },
         device,
       });
       return;
     }
+
     if (!live) {
-      res.status(503).json({ error: 'Open IRNIX RIVALRI on the paired phone and reconnect it to use live phone controls.' });
+      res.status(503).json({
+        error: 'Open IRNIX RIVALRI on the paired phone and reconnect it to use live phone controls.',
+      });
       return;
     }
 

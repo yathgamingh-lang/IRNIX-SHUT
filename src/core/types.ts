@@ -108,14 +108,53 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export type PluginCategory =
+  | 'system'
+  | 'developer'
+  | 'research'
+  | 'google'
+  | 'cloud_storage'
+  | 'productivity';
+
+export interface PluginActionDef {
+  id: string;
+  label: string;
+  description: string;
+  risk: RiskLevel;
+  requiresSecret?: string;
+}
+
 export interface PluginItem {
   id: string;
   name: string;
   description: string;
   version: string;
+  latestVersion?: string;
+  category?: PluginCategory;
+  author?: string;
+  platforms?: Array<'capital' | 'rivalri' | 'terminal'>;
   permissions: string[];
   installed: boolean;
   enabled: boolean;
+  config?: Record<string, unknown>;
+  secretKeys?: string[];
+  configuredSecrets?: string[];
+  requiresOAuth?: boolean;
+  oauthProvider?: string | null;
+  actions?: PluginActionDef[];
+  lastStatus?: 'untested' | 'ok' | 'error' | 'auth_required';
+  lastMessage?: string | null;
+  updatedAt?: string;
+}
+
+export interface PluginLogEntry {
+  id: string;
+  pluginId: string;
+  action: string;
+  status: 'ok' | 'blocked' | 'error';
+  detail: string;
+  actor: string;
+  createdAt: string;
 }
 
 export interface CustomAgent {
@@ -351,3 +390,90 @@ export interface AppSettings {
   continuousVoice: boolean;
   emergencyStop: boolean;
 }
+
+export type EcosystemProductId = 'capital' | 'rivalri' | 'onekey';
+
+export type ReleaseDownloadStatus =
+  | 'verified_available'
+  | 'release_page_linked'
+  | 'admin_config_required'
+  | 'not_published';
+
+export interface UserAccountSummary {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'user' | 'admin';
+  emailVerified: boolean;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export interface ProductEntitlement {
+  id: string;
+  uid: string;
+  email: string;
+  productId: EcosystemProductId;
+  status: 'active' | 'revoked' | 'expired';
+  source: 'account_free' | 'promo_code' | 'admin_grant' | 'onekey_coupon';
+  promoId: string | null;
+  grantedBy: string | null;
+  grantedAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface DownloadHistoryItem {
+  id: string;
+  uid: string;
+  email: string;
+  productId: EcosystemProductId;
+  version: string;
+  artifactName: string;
+  downloadUrl: string;
+  platform: string;
+  createdAt: string;
+}
+
+export interface CatalogReleaseEntry {
+  productId: EcosystemProductId;
+  productName: string;
+  tagline: string;
+  version: string;
+  buildNumber: string;
+  releaseDate: string;
+  platform: string;
+  fileSize: string;
+  changelog: string;
+  sha256: string;
+  downloadUrl: string;
+  secondaryUrl?: string;
+  downloadStatus: ReleaseDownloadStatus;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface ProductPromoRecord {
+  id: string;
+  productScope: 'all' | EcosystemProductId;
+  label: string;
+  maxRedemptions: number;
+  redemptionCount: number;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface AdminOverviewData {
+  storageBackend: 'neon_postgres' | 'sqlite';
+  totalUsers: number;
+  activeEntitlements: number;
+  totalDownloads: number;
+  onekeyCouponsTotal: number;
+  onekeyCouponsRedeemed: number;
+  productPromosTotal: number;
+  connectedDevicesTotal: number;
+  onlineDevicesTotal: number;
+}
+

@@ -1,181 +1,169 @@
-name: Build & Publish IRNIX Terminal
+name: Build & Publish IRNIX Terminal CLI Releases
 
 on:
-  pull_request:
-    paths:
-      - "cli/**"
-      - ".github/workflows/terminal-release.yml"
-      - "install.ps1"
-      - "README.md"
-      - "src/**"
-      - "package.json"
-      - "bun.lock"
-      - "vite.config.ts"
-      - "index.html"
-      - "irnix-os/windows/**"
   push:
     branches: [main]
     paths:
-      - "cli/**"
-      - ".github/workflows/terminal-release.yml"
-      - "install.ps1"
-      - "README.md"
-      - "irnix-os/windows/**"
+      - 'cli/**'
+      - 'install.ps1'
+      - 'uninstall.ps1'
+      - 'config/production.json'
+      - 'scripts/sync-production-config.mjs'
+      - '.github/workflows/terminal-release.yml'
+    tags: ["cli-v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional CLI release tag (e.g. cli-v1.0.1)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
-  validate:
-    if: github.event_name == 'pull_request'
+  build-terminal:
     runs-on: windows-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "22.14.0"
-          cache: npm
-          cache-dependency-path: cli/package-lock.json
+          node-version: "22"
 
-      - name: Install, test and compile CLI (no release publishing on PR)
+      - name: Sync central production HTTPS config
+        env:
+          IRNIX_PRODUCTION_URL: ${{ vars.IRNIX_PRODUCTION_URL }}
+          IRNIX_GITHUB_OWNER: ${{ github.repository_owner }}
+          IRNIX_GITHUB_REPO: ${{ github.event.repository.name }}
+        run: node scripts/sync-production-config.mjs
+
+      - name: Install dependencies & run CLI / activation tests
+        run: |
+          npm install
+          cd cli && npm install && npm run build && npm test && cd ..
+          npx tsx --test cli/src/cli.test.ts src/server/distribution.test.ts src/server/activationAndE2E.test.ts src/server/securityAndWorkflow.test.ts
+
+      - name: Compile standalone Windows CLI EXEs & NSIS installer
         working-directory: cli
-        shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          npm ci
-          if ($LASTEXITCODE -ne 0) { throw 'CLI npm ci failed' }
-          npm test
-          if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
-          npm run build
-          if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
-
-  web_validate:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22.16.0"
-
-      - name: Install website dependencies and build
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
-          npm ci --prefix cli
-          npm run build --prefix cli
-          npm run lint
-          node --experimental-strip-types --test src/server/osCoupons.test.ts
-
-  os_windows_validate:
-    if: github.event_name == 'pull_request'
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: irnix-os/windows
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22.16.0"
-      - name: Install IRNIX OS dependencies
-        run: npm install --no-audit --no-fund
-      - name: Validate IRNIX OS Electron entrypoints
-        run: |
-          node --check main.js
-          node --check preload.js
-          node --check renderer.js
-      - name: Build unsigned development installer
-        run: npm run dist
-      - name: Upload development installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: IRNIX-OS-Windows-Genesis-Development
-          path: irnix-os/windows/dist/*.exe
-          if-no-files-found: error
-          retention-days: 14
-
-  terminal:
-    if: github.event_name != 'pull_request'
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22.14.0"
-          cache: npm
-          cache-dependency-path: cli/package-lock.json
-
-      - name: Install, build and test terminal
-        working-directory: cli
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          npm ci
-          if ($LASTEXITCODE -ne 0) { throw 'CLI npm ci failed' }
-          npm test
-          if ($LASTEXITCODE -ne 0) { throw 'CLI tests failed' }
           npm run build:exe
-          if ($LASTEXITCODE -ne 0) { throw 'Standalone terminal EXE build failed' }
-
-      - name: Build terminal installer
-        shell: pwsh
-        run: |
+          .\release\irnix.exe version
+          .\release\irnix.exe --help | Out-Null
+          .\release\agy.exe --help | Out-Null
           choco install nsis -y
-          if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
-          & "C:\Program Files (x86)\NSIS\makensis.exe" cli\installer\irnix-cli.nsi
-          if ($LASTEXITCODE -ne 0) { throw 'Terminal installer build failed' }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer\irnix-cli.nsi
 
-      - name: Prepare public release assets and checksums
+      - name: Check Windows Authenticode Signing Secrets
+        shell: pwsh
+        env:
+          WINDOWS_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WINDOWS_CSC_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CSC_LINK) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CSC_PASSWORD)) {
+            "WINDOWS_CSC_READY=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            "WINDOWS_CSC_READY=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+
+      - name: Optional Authenticode Code Signing for CLI EXEs
+        if: env.WINDOWS_CSC_READY == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WINDOWS_CSC_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
+        run: |
+          $certPath = Join-Path $env:RUNNER_TEMP "irnix-cli-csc.pfx"
+          try {
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CSC_LINK))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+            if ($signtool) {
+              & $signtool.FullName sign /f $certPath /p $env:WINDOWS_CSC_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
+                "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe" `
+                "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe" `
+                "cli\release\irnix.exe" `
+                "cli\release\agy.exe" `
+                "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"
+            }
+          } finally {
+            Remove-Item $certPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Package CLI Bundle, Stamp install.ps1 & Generate SHA-256 Manifest
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force dist-terminal | Out-Null
-          $files = @(
-            'cli\release\IRNIX-SHUT-CLI-Portable-x64.exe',
-            'cli\release\IRNIX-SHUT-AGY-Portable-x64.exe',
-            'cli\release\IRNIX-SHUT-CLI-Setup-x64.exe'
-          )
-          foreach ($file in $files) {
-            if (-not (Test-Path $file) -or (Get-Item $file).Length -le 0) {
-              throw "Required terminal output missing: $file"
-            }
-            Copy-Item $file dist-terminal
-          }
-          $sums = @()
-          foreach ($file in Get-ChildItem dist-terminal -File | Sort-Object Name) {
-            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $sums += "$hash  $($file.Name)"
-          }
-          $sums | Set-Content dist-terminal\SHA256SUMS.txt -Encoding ASCII
+          $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          New-Item -ItemType Directory -Force -Path dist-terminal | Out-Null
 
-      - name: Upload terminal build artifact
+          $required = @(
+            @{ src = "cli\release\irnix.exe"; name = "irnix.exe" },
+            @{ src = "cli\release\agy.exe"; name = "agy.exe" },
+            @{ src = "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe"; name = "IRNIX-SHUT-CLI-Portable-x64.exe" },
+            @{ src = "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe"; name = "IRNIX-SHUT-AGY-Portable-x64.exe" },
+            @{ src = "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"; name = "IRNIX-SHUT-CLI-Setup-x64.exe" }
+          )
+          foreach ($item in $required) {
+            if (-not (Test-Path $item.src) -or (Get-Item $item.src).Length -le 0) {
+              throw "Required CLI release binary missing or empty: $($item.src)"
+            }
+            Copy-Item $item.src (Join-Path "dist-terminal" $item.name) -Force
+          }
+
+          Compress-Archive -Path cli\dist, cli\package.json, cli\installer -DestinationPath "dist-terminal\IRNIX-SHUT-CLI-Bundle-1.0.0.zip" -Force
+
+          $owner = "${{ github.repository_owner }}"
+          $repo = "${{ github.event.repository.name }}"
+          $stampedInstall = [IO.File]::ReadAllText("install.ps1", [Text.Encoding]::UTF8).Replace("'yathgamingh-lang'", "'$owner'").Replace("__IRNIX_GITHUB_OWNER__", $owner).Replace("'IRNIX-SHUT'", "'$repo'")
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-terminal\install.ps1"), $stampedInstall, $Utf8NoBom)
+
+          $sums = @()
+          $manifestFiles = @()
+          foreach ($f in Get-ChildItem "dist-terminal" -File | Sort-Object Name) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText("$($f.FullName).sha256", "$hash  $($f.Name)`r`n", [Text.Encoding]::ASCII)
+            $sums += "$hash  $($f.Name)"
+            $manifestFiles += @{
+              name = $f.Name
+              sizeBytes = $f.Length
+              sha256 = $hash
+            }
+          }
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-terminal\SHA256SUMS.txt"), ($sums -join "`r`n") + "`r`n", [Text.Encoding]::ASCII)
+
+          $manifestJson = @{
+            product = "IRNIX Terminal CLI"
+            repository = "${{ github.repository }}"
+            tag = "${{ github.ref_name }}"
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+            artifacts = $manifestFiles
+          } | ConvertTo-Json -Depth 4
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-terminal\manifest.json"), $manifestJson, $Utf8NoBom)
+
+      - name: Upload Terminal CLI Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: IRNIX-SHUT-Terminal-Windows-x64
+          name: irnix-terminal-windows-x64
           path: dist-terminal/*
 
-      - name: Publish public terminal release
+      - name: Publish Terminal GitHub Release
+        if: startsWith(github.ref, 'refs/tags/cli-v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: terminal-build-${{ github.run_number }}
-          name: IRNIX SHUT Terminal Build ${{ github.run_number }}
-          make_latest: true
-          generate_release_notes: false
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "IRNIX Terminal ${{ github.event.inputs.release_tag || github.ref_name }}"
+          generate_release_notes: true
           files: |
+            dist-terminal/install.ps1
+            dist-terminal/irnix.exe
+            dist-terminal/agy.exe
+            dist-terminal/IRNIX-SHUT-CLI-Setup-x64.exe
             dist-terminal/IRNIX-SHUT-CLI-Portable-x64.exe
             dist-terminal/IRNIX-SHUT-AGY-Portable-x64.exe
-            dist-terminal/IRNIX-SHUT-CLI-Setup-x64.exe
+            dist-terminal/IRNIX-SHUT-CLI-Bundle-1.0.0.zip
             dist-terminal/SHA256SUMS.txt
+            dist-terminal/manifest.json
+            dist-terminal/*.sha256

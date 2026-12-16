@@ -8,21 +8,51 @@ android {
     namespace = "com.irnix.rivalri"
     compileSdk = 35
 
+    val firebaseConfigFile = listOf(
+        rootProject.file("../firebase-applet-config.json"),
+        rootProject.file("firebase-applet-config.json"),
+    ).firstOrNull { it.exists() }
+    val firebaseConfigText = firebaseConfigFile?.readText().orEmpty()
+    val firebaseApiKey = Regex("\"apiKey\"\\s*:\\s*\"([^\"]+)\"")
+        .find(firebaseConfigText)?.groupValues?.getOrNull(1)
+        ?: (System.getenv("FIREBASE_API_KEY") ?: "AIzaSyD2VsQfDVZMr68nv8VZxIaGqNzog1GIUjk")
+    val firebaseProjectId = Regex("\"projectId\"\\s*:\\s*\"([^\"]+)\"")
+        .find(firebaseConfigText)?.groupValues?.getOrNull(1)
+        ?: (System.getenv("FIREBASE_PROJECT_ID") ?: "fleet-jigsaw-dc70r")
+
     defaultConfig {
         applicationId = "com.irnix.rivalri"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.1"
+        versionCode = 1
+        versionName = "1.0.0"
+
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
 
         vectorDrawables {
             useSupportLibrary = true
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            if (!System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -61,4 +91,5 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }

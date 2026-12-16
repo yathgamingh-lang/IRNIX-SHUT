@@ -1,67 +1,22 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none';">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IRNIX OS</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <div class="wallpaper"></div>
-  <div class="app-frame">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">I</span><span>IRNIX <b>OS</b><small>BY IRNIX SHUT</small></span></div>
-      <div class="top-actions"><span class="status"><i></i> WINDOWS COMPATIBLE MODE</span><button class="icon-btn" aria-label="Notifications">♢</button><div class="profile"><span class="avatar">IR</span><span>Commander<small>Local profile</small></span><span>⌄</span></div></div>
-    </header>
-    <div class="layout">
-      <aside class="sidebar">
-        <nav id="navigation">
-          <button class="nav-item active" data-page="Home">⌂ <span>Home</span></button>
-          <button class="nav-item" data-page="Usage">▥ <span>Usage</span></button>
-          <button class="nav-item" data-page="Friends">♧ <span>Friends</span></button>
-          <button class="nav-item" data-page="Projects">◇ <span>Projects</span></button>
-          <button class="nav-item" data-page="Workspace">▣ <span>Workspace</span></button>
-          <div class="nav-separator"></div>
-          <button class="nav-item" data-page="Analytics">⌁ <span>Analytics</span></button>
-          <button class="nav-item" data-page="IRNIX Hub">⇩ <span>IRNIX Hub</span></button>
-          <button class="nav-item" data-page="IRNIX Shell">◈ <span>IRNIX Shell</span></button>
-          <button class="nav-item" data-page="IRNIX TE">‹› <span>IRNIX TE</span></button>
-          <button class="nav-item" data-page="IRNIX Rainmeter">▦ <span>IRNIX Rainmeter</span></button>
-          <div class="nav-separator"></div>
-          <button class="nav-item" data-page="Developer">⌘ <span>Developer</span></button>
-          <button class="nav-item" data-page="Settings">⚙ <span>Settings</span></button>
-          <button class="nav-item" data-page="About Us">ⓘ <span>About Us</span></button>
-        </nav>
-        <div class="sidebar-foot">IRNIX OS <span>0.1.0 • GENESIS</span></div>
-      </aside>
-      <main class="main-content">
-        <div class="page-heading"><div><p class="eyebrow">YOUR WINDOWS, REIMAGINED</p><h1 id="page-title">Home</h1><p id="page-subtitle">Your desktop experience, unified.</p></div><button class="quick-button" id="quick-settings">⚙ Quick settings</button></div>
-        <section id="home-content">
-          <div class="section-heading"><h2>🔥 Popular / Hot Apps</h2><span class="tag">TRENDING</span></div>
-          <div class="hot-apps">
-            <div class="hot-app"><b class="app-icon red">N</b> CLARITY-X</div><div class="hot-app"><b class="app-icon green">◉</b> Spotify</div><div class="hot-app"><b class="app-icon purple">◈</b> Discord</div><div class="hot-app"><b class="app-icon red">▶</b> YouTube</div><div class="hot-app"><b class="app-icon multicolor">F</b> Figma</div><div class="hot-app"><b class="app-icon blue">◉</b> Steam</div>
-          </div>
-          <div class="section-heading apps-heading"><h2>▦ Apps & Modules</h2><span class="muted">Choose a workspace</span></div>
-          <div class="module-grid">
-            <button class="module-card" data-page="IRNIX Shell"><span class="module-icon blue">▣</span><b>IRNIX Shell</b><small>Desktop • Dock • Launcher</small><span class="pills"><i>Desktop</i><i>Theme</i></span></button>
-            <button class="module-card" data-page="IRNIX TE"><span class="module-icon violet">⌘</span><b>IRNIX TE</b><small>Windows mod manager</small><span class="pills"><i>Mods</i><i>Editor</i></span></button>
-            <button class="module-card" data-page="IRNIX Hub"><span class="module-icon white">◇</span><b>IRNIX Hub</b><small>Themes & plugins library</small><span class="pills"><i>Themes</i><i>Plugins</i></span></button>
-            <button class="module-card" data-page="IRNIX Rainmeter"><span class="module-icon cyan">▦</span><b>IRNIX Rainmeter</b><small>Desktop skins manager</small><span class="pills"><i>Skins</i><i>Widgets</i></span></button>
-            <button class="module-card" data-page="Workspace"><span class="module-icon yellow">▤</span><b>Workspace</b><small>Apps & productivity</small><span class="pills"><i>Workspaces</i><i>Apps</i></span></button>
-            <button class="module-card" data-page="Analytics"><span class="module-icon orange">⌁</span><b>Analytics</b><small>System usage overview</small><span class="pills"><i>Usage</i><i>Insights</i></span></button>
-          </div>
-          <div class="section-heading special-heading"><h2>✧ IRNIX Special Modules</h2><span class="tag gold">EXCLUSIVE</span></div>
-          <div class="feature-banner"><div><span class="eyebrow">ONE CONTROL CENTER</span><h2>Make Windows feel like IRNIX.</h2><p>Personalize your workspace with one consistent visual system.</p></div><div class="orb">I</div></div>
-        </section>
-        <section id="module-content" class="module-content hidden">
-          <div class="module-panel"><div class="panel-icon">✧</div><div><h2 id="module-title">Module</h2><p id="module-description">Module description</p><span class="development-label">FOUNDATION PROTOTYPE • DEVELOPMENT</span></div></div>
-          <div class="module-actions" id="module-actions"></div>
-        </section>
-        <footer>IRNIX SHUT <span>•</span> IRNIX OS Windows Edition <span>•</span> Genesis 0.1.0</footer>
-      </main>
-    </div>
-  </div>
-  <script src="renderer.js"></script>
-</body>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com http://localhost:* http://127.0.0.1:* https://*;"
+    />
+    <title>IRNIX OS — Windows Desktop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#080909] text-[#F4F0E7] antialiased selection:bg-[#C6A052]/25 selection:text-[#E4C783]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

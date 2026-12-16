@@ -47,18 +47,68 @@ import {
   MAX_STATIC_BINARY_BYTES,
 } from './src/server/reAnalyzer.ts';
 import { registerActivationRoutes } from './src/server/activationRoutes.ts';
-import { registerOsCouponRoutes } from './src/server/osCoupons.ts';
-import { registerPostgresOsCouponRoutes } from './src/server/osCouponsPostgres.ts';
 import defaultDeviceConnectorService from './src/server/deviceConnector.ts';
 import { createDeviceConnectorHub } from './src/server/deviceConnectorWs.ts';
 import { registerDeviceConnectorRoutes } from './src/server/deviceConnectorRoutes.ts';
-import firebasePublicCfg from './firebase-applet-config.json' with { type: 'json' };
+import { registerPluginRoutes } from './src/server/plugins.ts';
+import { resolveRequestFirebaseUser, verifyFirebaseIdToken } from './src/server/firebaseAuth.ts';
+import { registerOsCouponRoutes } from './src/server/osCoupons.ts';
+import {
+  getSharedPostgresPool,
+  isPostgresCouponDatabaseConfigured,
+  registerPostgresOsCouponRoutes,
+} from './src/server/osCouponsPostgres.ts';
+import { createEcosystemStore } from './src/server/ecosystemService.ts';
+import { registerEcosystemRoutes } from './src/server/ecosystemRoutes.ts';
+import { createOneKeyService } from './src/server/onekeyService.ts';
+import { registerOneKeyRoutes } from './src/server/onekeyRoutes.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    const origin = req.headers.origin;
+    const isAllowedExplicitOrigin = (value: string): boolean => {
+      if (value.startsWith('file://') || value.startsWith('capacitor://')) {
+        return true;
+      }
+      try {
+        const parsed = new URL(value);
+        return (
+          parsed.hostname === 'irnix-shut.onrender.com' ||
+          parsed.hostname.endsWith('.onrender.com') ||
+          parsed.hostname === 'localhost' ||
+          parsed.hostname === '127.0.0.1' ||
+          parsed.hostname.endsWith('.run.app')
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    if (origin && isAllowedExplicitOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    } else if (!origin) {
+      // Native CLI / Android OkHttp / curl requests carry no browser Origin
+      res.setHeader('Vary', 'Origin');
+    }
+
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-Requested-With, x-irnix-studio-uid, x-irnix-studio-email, x-irnix-device-id, x-irnix-admin-lock-token'
+    );
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -67,8 +117,54 @@ async function startServer() {
       ok: true,
       service: 'irnix-shut-ai',
       version: '2.0.0',
+      backendUrl: 'https://irnix-shut.onrender.com',
       storage: db.getDatabaseStorageStatus(),
+      postgresConfigured: isPostgresCouponDatabaseConfigured(),
+      timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/auth/session', async (req, res) => {
+    const user = await resolveRequestFirebaseUser(req);
+    if (!user) {
+      res.status(401).json({ authenticated: false, error: 'Sign in with your IRNIX account first.' });
+      return;
+    }
+    res.json({ authenticated: true, user });
+  });
+
+  // Protect Studio, AI, Builder, Plugin, and Weather endpoints on remote hosts behind verified Firebase Auth
+  app.use('/api', async (req, res, next) => {
+    const reqPath = req.path || '/';
+    const isPublicEndpoint =
+      reqPath === '/health' ||
+      reqPath === '/auth/session' ||
+      reqPath === '/distribution/config' ||
+      reqPath === '/cli-auth/verify' ||
+      reqPath.startsWith('/releases/') ||
+      reqPath.startsWith('/download/') ||
+      reqPath.startsWith('/activation/') ||
+      reqPath.startsWith('/connector/') ||
+      reqPath.startsWith('/os/coupons') ||
+      reqPath.startsWith('/admin/os/coupons') ||
+      reqPath.startsWith('/account') ||
+      reqPath.startsWith('/entitlements') ||
+      reqPath.startsWith('/admin/ecosystem') ||
+      reqPath.startsWith('/onekey/phone');
+
+    if (isPublicEndpoint) {
+      next();
+      return;
+    }
+
+    const user = await resolveRequestFirebaseUser(req);
+    if (!user) {
+      res.status(401).json({
+        error: 'Authentication required. Sign in to IRNIX SHUT to access this endpoint.',
+      });
+      return;
+    }
+    next();
   });
 
   app.get('/api/bootstrap', (_req, res) => {
@@ -433,11 +529,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.patch('/api/plugins/:id', (req, res) => {
-    const { installed, enabled } = req.body as { installed: boolean; enabled: boolean };
-    db.updatePluginState(req.params.id, Boolean(installed), Boolean(enabled));
-    res.json({ plugins: db.listPlugins() });
-  });
+  registerPluginRoutes(app);
 
   app.patch('/api/settings', (req, res) => {
     try {
@@ -614,30 +706,13 @@ async function startServer() {
         res.status(400).json({ error: 'Valid Firebase ID token is required.' });
         return;
       }
-      const lookupResp = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebasePublicCfg.apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
-        }
-      );
-      const lookupJson = (await lookupResp.json()) as {
-        users?: Array<{
-          localId?: string;
-          email?: string;
-          displayName?: string;
-          emailVerified?: boolean;
-        }>;
-        error?: { message?: string };
-      };
-      const user = lookupJson.users?.[0];
-      if (!lookupResp.ok || !user?.email) {
-        res.status(401).json({ error: lookupJson.error?.message || 'Firebase ID token rejected.' });
+      const user = await verifyFirebaseIdToken(idToken, { skipCache: true });
+      if (!user?.email) {
+        res.status(401).json({ error: 'Firebase ID token rejected.' });
         return;
       }
       res.json({
-        uid: user.localId,
+        uid: user.uid,
         email: user.email,
         displayName: user.displayName || user.email.split('@')[0],
         emailVerified: Boolean(user.emailVerified),
@@ -922,8 +997,21 @@ async function startServer() {
   /* -------- LIVE WEATHER, INTERNET RESEARCH & MEDIA -------- */
   app.get('/api/intel/weather', async (req, res) => {
     try {
+      const rawLat = typeof req.query.lat === 'string' ? req.query.lat.trim() : '';
+      const rawLon = typeof req.query.lon === 'string' ? req.query.lon.trim() : '';
+      if (rawLat !== '' || rawLon !== '') {
+        const lat = Number(rawLat);
+        const lon = Number(rawLon);
+        if (!rawLat || !rawLon || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+          res.status(400).json({ error: 'Both numeric lat and lon query parameters are required.' });
+          return;
+        }
+        const report = await fetchLiveWeather({ lat, lon });
+        res.json({ report });
+        return;
+      }
       const city = String(req.query.city || 'London');
-      const report = await fetchLiveWeather(city);
+      const report = await fetchLiveWeather({ city });
       res.json({ report });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Weather lookup failed.' });
@@ -1050,14 +1138,47 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  /* -------- ONE-TIME PC ACTIVATION & DEVICE REGISTRATION -------- */
+  /* -------- ONE-TIME PC ACTIVATION & OS/ONEKEY COUPONS -------- */
   registerActivationRoutes(app);
-  if (process.env.DATABASE_URL) registerPostgresOsCouponRoutes(app);
-  else registerOsCouponRoutes(app, db.getDb());
+  if (isPostgresCouponDatabaseConfigured()) {
+    registerPostgresOsCouponRoutes(app);
+  } else {
+    registerOsCouponRoutes(app, db.getDb());
+  }
 
-  /* -------- IRNIX DEVICE CONNECTOR (CAPITAL <-> RIVALRI) & DISTRIBUTION -------- */
+  /* -------- IRNIX DEVICE CONNECTOR (CAPITAL <-> RIVALRI) & ONEKEY PHONE GATEWAY -------- */
   const deviceConnectorHub = createDeviceConnectorHub(defaultDeviceConnectorService);
   registerDeviceConnectorRoutes(app, defaultDeviceConnectorService, deviceConnectorHub);
+
+  /* -------- UNIFIED ECOSYSTEM ACCOUNTS, ENTITLEMENTS, DOWNLOADS, CATALOG & ADMIN -------- */
+  const ecosystemPgPool = isPostgresCouponDatabaseConfigured() ? getSharedPostgresPool() : null;
+  const ecosystemStore = createEcosystemStore({
+    sqliteDb: db.getDb(),
+    pgPool: ecosystemPgPool,
+    getDistributionConfig: () => defaultDeviceConnectorService.getDistributionConfig(),
+    saveDistributionConfig: (patch, updatedBy) => defaultDeviceConnectorService.saveDistributionConfig(patch, updatedBy),
+    listDevicesStats: () => {
+      const rows = db.getDb().prepare('SELECT online FROM connector_devices').all() as Array<{ online: number }>;
+      return {
+        total: rows.length,
+        online: rows.filter((r) => Boolean(r.online)).length,
+      };
+    },
+  });
+  registerEcosystemRoutes(app, ecosystemStore, {
+    pgPool: ecosystemPgPool,
+    listPairedDevicesForUser: (uid) => defaultDeviceConnectorService.listPairedDevices(uid),
+  });
+
+  const onekeyService = createOneKeyService({
+    sqliteDb: db.getDb(),
+    pgPool: ecosystemPgPool,
+    hasActiveOneKeyEntitlement: async (uid, email) => {
+      const entitlements = await ecosystemStore.getUserEntitlements(uid, email);
+      return entitlements.some((e) => (e.productId === 'onekey' || String(e.productId) === 'all') && e.status === 'active');
+    },
+  });
+  registerOneKeyRoutes(app, onekeyService);
 
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Unknown API endpoint.' });
@@ -1083,6 +1204,29 @@ async function startServer() {
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`IRNIX Ecosystem server (CAPITAL + RIVALRI Relay) listening on http://localhost:${PORT}`);
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(`[IRNIX] Received ${signal}. Shutting down gracefully...`);
+    try {
+      deviceConnectorHub.closeAll();
+    } catch {}
+    if (ecosystemPgPool) {
+      try {
+        await ecosystemPgPool.end();
+      } catch {}
+    }
+    httpServer.close(() => {
+      console.log('[IRNIX] HTTP server closed.');
+      process.exit(0);
+    });
+    setTimeout(() => {
+      process.exit(0);
+    }, 5000);
+  };
+
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
 startServer();
+

@@ -47,7 +47,10 @@ function tryUnsignWindowsBinary(exePath) {
 }
 
 function buildSingleExecutable(opts) {
-  const { entryJs, nameSlug, windowsExeName, posixName } = opts;
+  const { entryJs, nameSlug, windowsExeName, windowsDirectExeName, posixName, posixDirectName } = opts;
+  if (!fs.existsSync(path.resolve(cliRoot, entryJs))) {
+    throw new Error(`Missing compiled entrypoint '${entryJs}'. Run 'npm run build' in cli/ first.`);
+  }
   const bundlePath = path.join(outDir, `${nameSlug}-bundle.cjs`);
   esbuild.buildSync({
     entryPoints: [entryJs],
@@ -98,6 +101,17 @@ function buildSingleExecutable(opts) {
   if (stat.size < 1024 * 1024) {
     throw new Error(`SEA executable looks incomplete (${stat.size} bytes): ${targetExe}`);
   }
+
+  const directName = process.platform === 'win32' ? windowsDirectExeName : posixDirectName;
+  if (directName && directName !== outName) {
+    const directPath = path.join(outDir, directName);
+    fs.copyFileSync(targetExe, directPath);
+    if (process.platform !== 'win32') {
+      fs.chmodSync(directPath, 0o755);
+      fs.chmodSync(targetExe, 0o755);
+    }
+  }
+
   console.log(`Built standalone SEA executable: ${targetExe} (${(stat.size / (1024 * 1024)).toFixed(1)} MB)`);
 }
 
@@ -105,12 +119,16 @@ buildSingleExecutable({
   entryJs: 'dist/irnix.js',
   nameSlug: 'irnix',
   windowsExeName: 'IRNIX-SHUT-CLI-Portable-x64.exe',
+  windowsDirectExeName: 'irnix.exe',
   posixName: 'irnix-cli-portable',
+  posixDirectName: 'irnix',
 });
 
 buildSingleExecutable({
   entryJs: 'dist/agy.js',
   nameSlug: 'agy',
   windowsExeName: 'IRNIX-SHUT-AGY-Portable-x64.exe',
+  windowsDirectExeName: 'agy.exe',
   posixName: 'agy-cli-portable',
+  posixDirectName: 'agy',
 });

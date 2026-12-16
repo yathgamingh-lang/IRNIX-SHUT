@@ -22,70 +22,89 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "22.16.0"
+          node-version: "22"
 
-      - name: Install root dependencies, typecheck, build & run tests
-        shell: pwsh
+      - name: Sync central production HTTPS config
+        env:
+          IRNIX_PRODUCTION_URL: ${{ vars.IRNIX_PRODUCTION_URL }}
+          IRNIX_GITHUB_OWNER: ${{ github.repository_owner }}
+          IRNIX_GITHUB_REPO: ${{ github.event.repository.name }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          npm install
-          if ($LASTEXITCODE -ne 0) { throw 'Root npm install failed' }
-          npm install --prefix cli
-          if ($LASTEXITCODE -ne 0) { throw 'CLI npm install failed' }
-          npm run build --prefix cli
-          if ($LASTEXITCODE -ne 0) { throw 'CLI TypeScript build failed' }
-          npm run lint
-          npm run build
-          npx eslint .
-          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts cli/src/cli.test.ts
+          node scripts/sync-production-config.mjs
 
-      - name: Build IRNIX CAPITAL Windows Desktop Installers (NSIS + Portable EXE)
+      - name: Install dependencies, build CLI/Web & run full test suite
+        run: |
+          npm install
+          cd cli && npm install && npm run build && cd ..
+          npm run lint
+          npx tsc --noEmit -p desktop-app/tsconfig.json
+          npm run build
+          npx eslint firestore.rules
+          npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts cli/src/cli.test.ts
+
+      - name: Build IRNIX CAPITAL Desktop Installers (NSIS + Portable EXE)
         working-directory: desktop-app
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          npm install --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw 'Desktop npm install failed' }
-          npm run build:win
-          if ($LASTEXITCODE -ne 0) { throw 'IRNIX CAPITAL Windows packaging failed' }
-
-      - name: Build & Test Standalone CLI EXEs (irnix + agy) & NSIS Setup EXE
-        working-directory: cli
         run: |
           npm install
+          npm run build:win
+
+      - name: Build & Smoke-Test Standalone CLI EXEs (irnix.exe + agy.exe) & NSIS Setup EXE
+        working-directory: cli
+        run: |
           npm test
           npm run build:exe
+          .\release\irnix.exe version
+          .\release\irnix.exe --help | Out-Null
+          .\release\agy.exe --help | Out-Null
           choco install nsis -y
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer\irnix-cli.nsi
 
+      - name: Check Windows Authenticode Signing Secrets
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:CSC_LINK) -and -not [string]::IsNullOrWhiteSpace($env:CSC_KEY_PASSWORD)) {
+            "WINDOWS_CSC_READY=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            "WINDOWS_CSC_READY=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+
       - name: Optional Authenticode Code Signing for CLI Executables
-        if: env.CSC_LINK != ''
+        if: env.WINDOWS_CSC_READY == 'true'
         shell: pwsh
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_PASSWORD }}
         run: |
           $certPath = Join-Path $env:RUNNER_TEMP "irnix-csc.pfx"
-          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:CSC_LINK))
-          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
-          if ($signtool) {
-            & $signtool.FullName sign /f $certPath /p $env:CSC_KEY_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
-              "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe" `
-              "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe" `
-              "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"
+          try {
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:CSC_LINK))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+            if ($signtool) {
+              & $signtool.FullName sign /f $certPath /p $env:CSC_KEY_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
+                "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe" `
+                "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe" `
+                "cli\release\irnix.exe" `
+                "cli\release\agy.exe" `
+                "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"
+            }
+          } finally {
+            Remove-Item $certPath -Force -ErrorAction SilentlyContinue
           }
-          Remove-Item $certPath -Force -ErrorAction SilentlyContinue
 
       - name: Collect Release Assets, Verify Outputs, Manifest & SHA-256 Checksums
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
 
           $requiredExes = @(
@@ -93,6 +112,8 @@ jobs:
             @{ src = "desktop-app\release\IRNIX-CAPITAL-Portable-x64.exe"; name = "IRNIX-CAPITAL-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Portable-x64.exe"; name = "IRNIX-SHUT-CLI-Portable-x64.exe" },
             @{ src = "cli\release\IRNIX-SHUT-AGY-Portable-x64.exe"; name = "IRNIX-SHUT-AGY-Portable-x64.exe" },
+            @{ src = "cli\release\irnix.exe"; name = "irnix.exe" },
+            @{ src = "cli\release\agy.exe"; name = "agy.exe" },
             @{ src = "cli\release\IRNIX-SHUT-CLI-Setup-x64.exe"; name = "IRNIX-SHUT-CLI-Setup-x64.exe" }
           )
           foreach ($item in $requiredExes) {
@@ -102,21 +123,35 @@ jobs:
             Copy-Item $item.src (Join-Path "dist-release" $item.name) -Force
           }
 
-          Compress-Archive -Path cli\dist, cli\package.json -DestinationPath "dist-release\IRNIX-SHUT-CLI-Bundle-1.0.0.zip" -Force
+          Compress-Archive -Path cli\dist, cli\package.json, cli\installer -DestinationPath "dist-release\IRNIX-SHUT-CLI-Bundle-1.0.0.zip" -Force
 
-          # The canonical source archive is maintained separately; keep this release job focused on tested binaries.
+          # Stage clean source tree without node_modules/dist/release/.env/databases/zips
+          $srcStage = Join-Path $env:RUNNER_TEMP "irnix-src-stage"
+          if (Test-Path $srcStage) { Remove-Item $srcStage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $srcStage | Out-Null
+          robocopy "desktop-app" (Join-Path $srcStage "desktop-app") /E /XD node_modules dist dist-electron release .git data /XF *.db* *.log *.zip *.jks *.keystore *.pfx *.p12 .env .env.local .env.production | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy desktop-app staging failed with code $LASTEXITCODE" }
+          robocopy "cli" (Join-Path $srcStage "cli") /E /XD node_modules dist release .git data /XF *.db* *.log *.zip *.jks *.keystore *.pfx *.p12 .env .env.local .env.production | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy cli staging failed with code $LASTEXITCODE" }
+          Copy-Item ".github" (Join-Path $srcStage ".github") -Recurse -Force
+          Copy-Item "config" (Join-Path $srcStage "config") -Recurse -Force
+          Copy-Item "scripts" (Join-Path $srcStage "scripts") -Recurse -Force
+          Copy-Item "install.ps1" (Join-Path $srcStage "install.ps1") -Force
+          Copy-Item "uninstall.ps1" (Join-Path $srcStage "uninstall.ps1") -Force
+          Copy-Item "GITHUB_SETUP.md" (Join-Path $srcStage "GITHUB_SETUP.md") -Force
+          Compress-Archive -Path (Join-Path $srcStage "*") -DestinationPath "dist-release\IRNIX-SHUT-Source.zip" -Force
 
-          # Stamp install.ps1 release asset with this GitHub repository owner & name
+          # Stamp install.ps1 release asset with this GitHub repository owner & name (BOM-free UTF-8)
           $owner = "${{ github.repository_owner }}"
           $repo = "${{ github.event.repository.name }}"
-          (Get-Content "install.ps1" -Raw).Replace("'yathgamingh-lang'", "'$owner'").Replace("__IRNIX_GITHUB_OWNER__", $owner).Replace("= 'IRNIX-SHUT'", "= '$repo'") |
-            Set-Content -Path "dist-release\install.ps1" -Encoding UTF8
+          $stampedInstall = [IO.File]::ReadAllText("install.ps1", [Text.Encoding]::UTF8).Replace("'yathgamingh-lang'", "'$owner'").Replace("__IRNIX_GITHUB_OWNER__", $owner).Replace("'IRNIX-SHUT'", "'$repo'")
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-release\install.ps1"), $stampedInstall, $Utf8NoBom)
 
           $sums = @()
           $manifestFiles = @()
           foreach ($f in Get-ChildItem "dist-release" -File | Sort-Object Name) {
             $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($f.Name)" | Set-Content -Path "$($f.FullName).sha256" -Encoding ASCII
+            [IO.File]::WriteAllText("$($f.FullName).sha256", "$hash  $($f.Name)`r`n", [Text.Encoding]::ASCII)
             $sums += "$hash  $($f.Name)"
             $manifestFiles += @{
               name = $f.Name
@@ -124,45 +159,22 @@ jobs:
               sha256 = $hash
             }
           }
-          $sums | Set-Content -Path "dist-release\SHA256SUMS.txt" -Encoding ASCII
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-release\SHA256SUMS.txt"), ($sums -join "`r`n") + "`r`n", [Text.Encoding]::ASCII)
 
-          @{
+          $manifestJson = @{
             product = "IRNIX SHUT AI"
             repository = "${{ github.repository }}"
             tag = "${{ github.ref_name }}"
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
             artifacts = $manifestFiles
-          } | ConvertTo-Json -Depth 4 | Set-Content -Path "dist-release\manifest.json" -Encoding UTF8
+          } | ConvertTo-Json -Depth 4
+          [IO.File]::WriteAllText((Join-Path (Get-Location) "dist-release\manifest.json"), $manifestJson, $Utf8NoBom)
 
       - name: Upload Windows Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: irnix-shut-windows-x64
           path: dist-release/*
-
-      - name: Upload CAPITAL Windows installers separately
-        uses: actions/upload-artifact@v4
-        with:
-          name: irnix-capital-windows-installers
-          path: |
-            dist-release/IRNIX-CAPITAL-Setup-x64.exe
-            dist-release/IRNIX-CAPITAL-Setup-x64.exe.sha256
-            dist-release/IRNIX-CAPITAL-Portable-x64.exe
-            dist-release/IRNIX-CAPITAL-Portable-x64.exe.sha256
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Upload CLI Windows builds separately
-        uses: actions/upload-artifact@v4
-        with:
-          name: irnix-cli-windows-binaries
-          path: |
-            dist-release/IRNIX-SHUT-CLI-Portable-x64.exe
-            dist-release/IRNIX-SHUT-AGY-Portable-x64.exe
-            dist-release/IRNIX-SHUT-CLI-Setup-x64.exe
-            dist-release/*.sha256
-          if-no-files-found: error
-          compression-level: 0
 
       - name: Publish Versioned GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
@@ -178,6 +190,8 @@ jobs:
             dist-release/IRNIX-SHUT-CLI-Setup-x64.exe
             dist-release/IRNIX-SHUT-CLI-Portable-x64.exe
             dist-release/IRNIX-SHUT-AGY-Portable-x64.exe
+            dist-release/irnix.exe
+            dist-release/agy.exe
             dist-release/IRNIX-SHUT-CLI-Bundle-1.0.0.zip
             dist-release/IRNIX-SHUT-Source.zip
             dist-release/SHA256SUMS.txt

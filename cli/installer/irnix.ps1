@@ -1,14 +1,21 @@
 <#
 .SYNOPSIS
-  IRNIX SHUT PowerShell Launcher (`irnix`)
+  IRNIX SHUT PowerShell Launcher (`irnix`) — PowerShell 5.1 & 7+ Compatible
 .DESCRIPTION
   Detects whether IRNIX SHUT is installed locally. If missing, automatically downloads
   and runs the verified HTTPS installer (`install.ps1`), configures PATH safely, and
-  launches IRNIX SHUT (which handles one-time PC activation via CMD `agy` or launches
-  immediately on already-registered PCs). Handles spaces in Windows paths safely.
+  launches IRNIX SHUT. Handles spaces in Windows paths safely.
 #>
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+$DefaultProductionUrl = 'https://irnix-shut.onrender.com'
+
+try {
+  $secProto = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  try {
+    $secProto = $secProto -bor ([Net.SecurityProtocolType]'Tls13')
+  } catch {}
+  [Net.ServicePointManager]::SecurityProtocol = $secProto
+} catch {}
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $InstallRoot = Join-Path $env:LOCALAPPDATA 'IRNIX-SHUT'
@@ -33,10 +40,12 @@ if (-not $TargetExe -and -not $TargetJs) {
     "$($env:IRNIX_ACTIVATION_URL.TrimEnd('/'))/install.ps1"
   } elseif ($env:IRNIX_STUDIO_URL) {
     "$($env:IRNIX_STUDIO_URL.TrimEnd('/'))/install.ps1"
-  } else {
-    $Owner = if ($env:IRNIX_GITHUB_OWNER) { $env:IRNIX_GITHUB_OWNER } else { 'yathgamingh-lang' }
+  } elseif ($env:IRNIX_GITHUB_OWNER) {
+    $Owner = $env:IRNIX_GITHUB_OWNER
     $Repo = if ($env:IRNIX_GITHUB_REPO) { $env:IRNIX_GITHUB_REPO } else { 'IRNIX-SHUT' }
     "https://raw.githubusercontent.com/$Owner/$Repo/main/install.ps1"
+  } else {
+    "$($DefaultProductionUrl.TrimEnd('/'))/install.ps1"
   }
 
   $ParsedUri = $null
@@ -50,7 +59,7 @@ if (-not $TargetExe -and -not $TargetJs) {
   $TempScript = Join-Path ([System.IO.Path]::GetTempPath()) ("irnix-bootstrap-" + [Guid]::NewGuid().ToString('N') + '.ps1')
   try {
     Invoke-WebRequest -Uri $InstallerUrl -OutFile $TempScript -TimeoutSec 30 -UseBasicParsing
-    & $TempScript
+    & "$TempScript" -NoAutoLaunch
   } finally {
     if (Test-Path -LiteralPath $TempScript) {
       Remove-Item -LiteralPath $TempScript -Force -ErrorAction SilentlyContinue

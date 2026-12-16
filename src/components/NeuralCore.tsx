@@ -39,58 +39,58 @@ const STATE_CONFIG: Record<
   idle: {
     label: 'STANDBY',
     primaryRgb: [198, 160, 82],
-    secondaryRgb: [225, 29, 72],
-    orbitSpeed: 0.42,
-    pulseAmp: 0.035,
-    pulseFreq: 1.5,
+    secondaryRgb: [228, 199, 131],
+    orbitSpeed: 0.36,
+    pulseAmp: 0.03,
+    pulseFreq: 1.4,
   },
   listening: {
     label: 'LISTENING',
-    primaryRgb: [198, 160, 82],
-    secondaryRgb: [74, 222, 128],
-    orbitSpeed: 1.05,
-    pulseAmp: 0.085,
-    pulseFreq: 3.4,
+    primaryRgb: [228, 199, 131],
+    secondaryRgb: [198, 160, 82],
+    orbitSpeed: 0.95,
+    pulseAmp: 0.075,
+    pulseFreq: 3.1,
   },
   thinking: {
     label: 'ANALYZING',
     primaryRgb: [198, 160, 82],
-    secondaryRgb: [225, 29, 72],
-    orbitSpeed: 1.75,
-    pulseAmp: 0.055,
-    pulseFreq: 4.8,
+    secondaryRgb: [143, 117, 69],
+    orbitSpeed: 1.6,
+    pulseAmp: 0.05,
+    pulseFreq: 4.5,
   },
   speaking: {
     label: 'RESPONDING',
-    primaryRgb: [198, 160, 82],
-    secondaryRgb: [16, 185, 129],
-    orbitSpeed: 0.9,
-    pulseAmp: 0.11,
-    pulseFreq: 5.5,
+    primaryRgb: [228, 199, 131],
+    secondaryRgb: [244, 240, 231],
+    orbitSpeed: 0.85,
+    pulseAmp: 0.095,
+    pulseFreq: 5.0,
   },
   executing: {
     label: 'EXECUTING',
     primaryRgb: [198, 160, 82],
-    secondaryRgb: [225, 29, 72],
-    orbitSpeed: 2.15,
-    pulseAmp: 0.075,
-    pulseFreq: 6.2,
+    secondaryRgb: [228, 199, 131],
+    orbitSpeed: 1.95,
+    pulseAmp: 0.065,
+    pulseFreq: 5.6,
   },
   error: {
     label: 'GATE ALERT',
-    primaryRgb: [225, 29, 72],
-    secondaryRgb: [190, 18, 60],
-    orbitSpeed: 0.55,
-    pulseAmp: 0.09,
-    pulseFreq: 4.2,
+    primaryRgb: [201, 91, 91],
+    secondaryRgb: [143, 117, 69],
+    orbitSpeed: 0.5,
+    pulseAmp: 0.08,
+    pulseFreq: 3.8,
   },
   success: {
     label: 'VERIFIED',
-    primaryRgb: [198, 160, 82],
-    secondaryRgb: [16, 185, 129],
-    orbitSpeed: 0.72,
-    pulseAmp: 0.06,
-    pulseFreq: 2.1,
+    primaryRgb: [52, 211, 153],
+    secondaryRgb: [198, 160, 82],
+    orbitSpeed: 0.65,
+    pulseAmp: 0.055,
+    pulseFreq: 2.0,
   },
 };
 
@@ -164,7 +164,7 @@ export const NeuralCore: React.FC<NeuralCoreProps> = ({
       const bgGrad = ctx.createRadialGradient(cx, cy, baseR * 0.08, cx, cy, baseR * 1.25);
       bgGrad.addColorStop(0, `rgba(${pr}, ${pg}, ${pb}, 0.14)`);
       bgGrad.addColorStop(0.55, `rgba(${sr}, ${sg}, ${sb}, 0.04)`);
-      bgGrad.addColorStop(1, 'rgba(5, 6, 7, 0)');
+      bgGrad.addColorStop(1, 'rgba(8, 9, 9, 0)');
       ctx.fillStyle = bgGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, baseR * 1.25, 0, Math.PI * 2);
@@ -264,7 +264,7 @@ export const NeuralCore: React.FC<NeuralCoreProps> = ({
       coreGrad.addColorStop(0, `rgba(255, 255, 255, 0.95)`);
       coreGrad.addColorStop(0.28, `rgba(${pr}, ${pg}, ${pb}, 0.9)`);
       coreGrad.addColorStop(0.75, `rgba(${sr}, ${sg}, ${sb}, 0.25)`);
-      coreGrad.addColorStop(1, 'rgba(5, 6, 7, 0)');
+      coreGrad.addColorStop(1, 'rgba(8, 9, 9, 0)');
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, coreR * 1.4, 0, Math.PI * 2);
@@ -307,7 +307,7 @@ export const NeuralCore: React.FC<NeuralCoreProps> = ({
         type="button"
         onClick={onInteract}
         aria-label={`IRNIX Neural-Core — state: ${activeCfg.label}`}
-        className="group relative flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-emerald-400"
+        className="group relative flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#C6A052]"
         style={{ width: size, height: size }}
       >
         <canvas
@@ -316,12 +316,14 @@ export const NeuralCore: React.FC<NeuralCoreProps> = ({
           className="block rounded-full"
         />
       </button>
-      <div className="mt-1 flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] uppercase">
+      <div className="mt-1 flex items-center gap-2 font-mono text-[11px] tracking-[0.16em] uppercase">
         <span
           className={
             state === 'error'
-              ? 'text-rose-400'
-              : 'text-[#C6A052]'
+              ? 'text-[#E8A3A3]'
+              : state === 'success'
+                ? 'text-[#34D399]'
+                : 'text-[#C6A052]'
           }
         >
           {activeCfg.label}

@@ -32,16 +32,36 @@
 
 ## 2. Automated Verification Matrix
 
-- **Root TypeScript Check (`npm run lint`)**: `tsc --noEmit`
-- **Root Vite Production Build (`npm run build`)**: `vite build`
+- **Root TypeScript Check (`npm run lint`)**: `tsc --noEmit` (0 errors)
+- **Root Vite Production Build (`npm run build`)**: `vite build` (verified via `compile_applet`)
 - **Firebase Rules / ESLint (`npx eslint .`)**: 0 errors against `firebase-applet-config.json` (`projectId: fleet-jigsaw-dc70r`, `firestoreDatabaseId: ai-studio-irnixshutai-a1a38318-866f-48ff-b3f5-b76ce3c9eefa`)
-- **Automated Node Test Suite (`npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts cli/src/cli.test.ts`)**: 21/21 tests passing
-- **CLI Package (`cli/`)**: `npm run build`, `npm test` (5/5 tests passing), `node dist/irnix.js version`, `node dist/irnix.js doctor`
-- **Desktop Electron Package (`desktop-app/`)**: `npm run build` (`tsc && vite build`), `npm run build:electron` (`tsc -p tsconfig.electron.json`)
+- **Automated Node Test Suite (`npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts cli/src/cli.test.ts`)**: **39/39 tests passing**
+- **CLI Package (`cli/`)**: `npx tsc -p cli/tsconfig.json`, `cli/src/cli.test.ts`, `node cli/dist/irnix.js version` (`irnix-shut-cli v1.0.0`), `node cli/dist/irnix.js --help`
+- **Desktop Electron Renderer (`desktop-app/`)**: `NODE_PATH=./node_modules npx tsc -p desktop-app/tsconfig.json --noEmit` (0 errors); valid `desktop-app/assets/icon.png` (2,226 B) and `desktop-app/assets/icon.ico` (2,248 B) generated via `scripts/generate-desktop-icons.mjs`
+- **Dependency Vulnerability Scan (`bun audit`)**: 0 vulnerabilities across 464 audited packages
 
 ---
 
-## 3. Environment & Platform Scope Boundaries
+## 3. Two-Product Identity, CI Workflows & Security Hardening
 
-- **Windows Binary Packaging (`.exe` / NSIS):** This validation environment runs Linux x64. Electron React/Main builds and CLI TypeScript/SEA bundling scripts are compiled and verified here, while `IRNIX-SHUT-Setup.exe`, `IRNIX-SHUT-Portable.exe`, `IRNIX-CLI-Setup.exe`, standalone Windows PE `irnix.exe` / `agy.exe`, NSIS `makensis`, and Authenticode `signtool` require a Windows 10/11 x64 host or the GitHub Actions `windows-latest` runner defined in `.github/workflows/windows-build.yml`.
-- **Authenticated OAuth & Live LLM Providers:** Google Firebase Sign-In popup flows require user interaction in a real browser origin, and Gemini cloud generation/image/audio responses require a valid `GEMINI_API_KEY` (or local Ollama / OpenAI-compatible server).
+- **Strict Two-Product Identity (`src/components/WebsitePortal.tsx`, `desktop-app/package.json`)**:
+  - **IRNIX SHUT** remains the parent brand & website identity, presenting strictly two flagship products: **IRNIX CAPITAL** (Windows `.exe`: `IRNIX-CAPITAL-Setup-x64.exe`, `IRNIX-CAPITAL-Portable-x64.exe`) and **IRNIX RIVALRI** (Android `.apk`: `IRNIX-RIVALRI-debug.apk` / conditional `IRNIX-RIVALRI-release.apk`).
+  - **IRNIX Terminal** (`irnix` & `agy` + Studio Terminal tab + `/install.ps1`) is integrated cleanly across the ecosystem rather than listed as a 3rd flagship product card.
+- **GitHub Actions CI/CD Workflows**:
+  - `.github/workflows/windows-build.yml`: builds `IRNIX-CAPITAL-Setup-x64.exe`, `IRNIX-CAPITAL-Portable-x64.exe`, `irnix.exe`, `agy.exe`, `IRNIX-SHUT-CLI-Setup-x64.exe`, and `SHA256SUMS.txt` on `windows-latest`.
+  - `.github/workflows/terminal-release.yml`: dedicated `windows-latest` release pipeline for `cli/**`, `install.ps1`, `uninstall.ps1`, and `cli-v*` tags.
+  - `.github/workflows/android-build.yml`: fixed `node scripts/sync-production-config.mjs` root path (removed broken `../scripts/... || true`).
+- **Central Production URL Synchronization (`config/production.json` -> `scripts/sync-production-config.mjs`)**: Propagates `https://irnix-shut.onrender.com` across Web Studio, Electron desktop, CLI, `install.ps1`, and Android `ConnectorWebSocketClient.kt`.
+- **Security Hardening (`cli/src/auth.ts`, `src/server/plugins.ts`, `server.ts`, `.env.example`, `/walkthrough.md`)**:
+  - Removed insecure `GET ?idToken=` callback support on CLI OAuth loopback (`POST` JSON body only, HTTP `405` on non-POST), and upgraded CLI session sealing to HKDF + AES-256-GCM (`POSIX_SEAL:`) with strict Windows DPAPI (`DPAPI:`).
+  - Added async DNS resolution SSRF verification (`assertSafePublicHttpsUrlAsync`, `assertSafeOllamaUrlAsync`) to block DNS rebinding to private/loopback/metadata IPs.
+  - Removed `origin === 'null'` from CORS allowlist in `server.ts`, added `X-Content-Type-Options: nosniff` + `Referrer-Policy`, scrubbed literal email/preview URL placeholders from `.env.example`, and removed unused `DRAFT_firestore.rules`.
+
+---
+
+## 4. Environment & Platform Scope Boundaries
+
+- **Windows Binary Packaging (`.exe` / NSIS):** This validation environment runs Linux x64. Web/server TypeScript, CLI compilation, and desktop renderer TypeScript checks ran cleanly here, while `IRNIX-CAPITAL-Setup-x64.exe`, `IRNIX-CAPITAL-Portable-x64.exe`, `IRNIX-SHUT-CLI-Setup-x64.exe`, standalone Windows PE `irnix.exe` / `agy.exe`, NSIS `makensis`, and Authenticode `signtool` require a Windows 10/11 x64 host or the GitHub Actions `windows-latest` runners (`.github/workflows/windows-build.yml` & `.github/workflows/terminal-release.yml`).
+- **Android APK Compilation (`.apk`):** Kotlin + Jetpack Compose files (`android-app/`) are preserved cleanly, while Gradle APK assembly and optional release keystore signing require Java JDK 17 + Android SDK 35 (automated in `.github/workflows/android-build.yml`).
+- **Live Render Server Notice:** Probing `https://irnix-shut.onrender.com` during this audit returned HTTP `200` on `/api/health` and the release manifest, whereas `/api/plugins` returned HTTP `404` (`Unknown API endpoint.`) because the deployed Render service predates the newer plugin & two-product workspace updates until redeployed.
+

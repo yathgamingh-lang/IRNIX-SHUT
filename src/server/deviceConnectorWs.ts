@@ -1,8 +1,8 @@
 import type http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import firebasePublicCfg from '../../firebase-applet-config.json' with { type: 'json' };
 import type { AndroidPermissionsState, ConnectorPlatform } from '../core/types.ts';
 import defaultDeviceConnectorService, { type createDeviceConnectorService } from './deviceConnector.ts';
+import { verifyFirebaseIdToken } from './firebaseAuth.ts';
 
 interface LiveSocketSession {
   ws: WebSocket;
@@ -10,51 +10,51 @@ interface LiveSocketSession {
   ownerUid: string;
   platform: ConnectorPlatform;
   subscribedAndroidId: string | null;
+  isAlive: boolean;
 }
 
 export interface VerifyTokenFn {
-  (token: string): Promise<{ uid: string; email?: string; emailVerified?: boolean } | null>;
-}
-
-async function verifyFirebaseIdTokenDefault(
-  token: string
-): Promise<{ uid: string; email?: string; emailVerified?: boolean } | null> {
-  if (!token || token.length < 40 || !firebasePublicCfg.apiKey) return null;
-  try {
-    const resp = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebasePublicCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: token }),
-        signal: AbortSignal.timeout(8000),
-      }
-    );
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
-    };
-    const u = json.users?.[0];
-    if (!u?.localId) return null;
-    return { uid: u.localId, email: u.email, emailVerified: Boolean(u.emailVerified) };
-  } catch {
-    return null;
-  }
+  (token: string): Promise<{ uid: string; email?: string | null; emailVerified?: boolean } | null>;
 }
 
 export function createDeviceConnectorHub(
   service: ReturnType<typeof createDeviceConnectorService> = defaultDeviceConnectorService,
-  verifyFirebaseToken: VerifyTokenFn = verifyFirebaseIdTokenDefault
+  verifyFirebaseToken: VerifyTokenFn = (token: string) => verifyFirebaseIdToken(token)
 ) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   const sessionsByDevice = new Map<string, Set<LiveSocketSession>>();
   const pendingCommandWaiters = new Map<
     string,
     {
+      deviceId: string;
       resolve: (res: { ok: boolean; status: string; summary: string; payload?: Record<string, unknown> }) => void;
       timer: NodeJS.Timeout;
     }
   >();
+
+  const heartbeatInterval = setInterval(() => {
+    for (const set of sessionsByDevice.values()) {
+      for (const s of set) {
+        if (!s.isAlive) {
+          try {
+            s.ws.terminate();
+          } catch {
+            // ignore
+          }
+          continue;
+        }
+        s.isAlive = false;
+        try {
+          if (s.ws.readyState === s.ws.OPEN) {
+            s.ws.ping();
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, 25_000);
+  heartbeatInterval.unref?.();
 
   function sendJson(ws: WebSocket, data: unknown) {
     if (ws.readyState === ws.OPEN) {
@@ -143,6 +143,7 @@ export function createDeviceConnectorHub(
       }, timeoutMs);
 
       pendingCommandWaiters.set(input.commandId, {
+        deviceId: input.androidDeviceId,
         resolve: (res) => {
           resolve({
             ok: res.ok,
@@ -183,7 +184,16 @@ export function createDeviceConnectorHub(
       }
     }, 10_000);
 
+    ws.on('pong', () => {
+      if (session) {
+        session.isAlive = true;
+      }
+    });
+
     ws.on('message', async (raw) => {
+      if (session) {
+        session.isAlive = true;
+      }
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(String(raw));
@@ -241,6 +251,7 @@ export function createDeviceConnectorHub(
           platform: authenticatedDevice.platform,
           subscribedAndroidId:
             typeof msg.subscribedAndroidId === 'string' ? msg.subscribedAndroidId : null,
+          isAlive: true,
         };
 
         let set = sessionsByDevice.get(session.deviceId);
@@ -383,18 +394,30 @@ export function createDeviceConnectorHub(
     ws.on('close', () => {
       clearTimeout(authTimeout);
       if (!session) return;
-      const set = sessionsByDevice.get(session.deviceId);
+      const disconnectedDeviceId = session.deviceId;
+      const set = sessionsByDevice.get(disconnectedDeviceId);
       if (set) {
         set.delete(session);
         if (set.size === 0) {
-          sessionsByDevice.delete(session.deviceId);
-          const updated = service.updateDeviceHeartbeat(session.deviceId, {
+          sessionsByDevice.delete(disconnectedDeviceId);
+          for (const [cmdId, waiter] of pendingCommandWaiters.entries()) {
+            if (waiter.deviceId === disconnectedDeviceId) {
+              clearTimeout(waiter.timer);
+              pendingCommandWaiters.delete(cmdId);
+              waiter.resolve({
+                ok: false,
+                status: 'failed',
+                summary: 'Android RIVALRI disconnected from WebSocket before completing command.',
+              });
+            }
+          }
+          const updated = service.updateDeviceHeartbeat(disconnectedDeviceId, {
             online: false,
             screenSharingActive: false,
             connectionQuality: 'offline',
           });
           if (updated && session.platform === 'android') {
-            broadcastToOwnerWindows(session.ownerUid, { type: 'device_presence', device: updated }, session.deviceId);
+            broadcastToOwnerWindows(session.ownerUid, { type: 'device_presence', device: updated }, disconnectedDeviceId);
           }
         }
       }
@@ -402,6 +425,12 @@ export function createDeviceConnectorHub(
   });
 
   function closeAll() {
+    clearInterval(heartbeatInterval);
+    for (const [cmdId, waiter] of pendingCommandWaiters.entries()) {
+      clearTimeout(waiter.timer);
+      pendingCommandWaiters.delete(cmdId);
+      waiter.resolve({ ok: false, status: 'failed', summary: 'Connector server shut down.' });
+    }
     for (const set of sessionsByDevice.values()) {
       for (const s of set) {
         try {

@@ -68,11 +68,13 @@ fun NeuralCoreView(
 
     val primaryColor = when (state) {
         NeuralCoreState.ERROR -> IrnixPalette.RubyCrimson
-        else -> IrnixPalette.ElectricGreen
+        NeuralCoreState.SUCCESS -> IrnixPalette.SemanticSuccess
+        else -> IrnixPalette.ChampagneGold
     }
     val secondaryColor = when (state) {
-        NeuralCoreState.EXECUTING, NeuralCoreState.THINKING -> IrnixPalette.RubyCrimson
-        else -> IrnixPalette.ElectricGreen.copy(alpha = 0.45f)
+        NeuralCoreState.EXECUTING, NeuralCoreState.THINKING -> IrnixPalette.GoldHighlight
+        NeuralCoreState.ERROR -> IrnixPalette.RubyCrimson.copy(alpha = 0.55f)
+        else -> IrnixPalette.GoldHighlight.copy(alpha = 0.45f)
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

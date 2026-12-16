@@ -12,11 +12,16 @@ const IGNORED_DIRS = new Set([
   'release',
   'dist',
   'dist-electron',
+  'dist-terminal',
+  'dist-apk',
   '.git',
   'data',
   'workspaces',
+  'shariganislive9@gmail.com',
   '.aistudio',
   '.playwright-cli',
+  '.gradle',
+  'build',
   'coverage',
 ]);
 
@@ -24,7 +29,10 @@ function shouldIgnoreFile(name: string): boolean {
   if (name === '.DS_Store' || name === '.env' || name.startsWith('.env.')) {
     return name !== '.env.example';
   }
-  return /\.(db|db-wal|db-shm|log|mp4)$/i.test(name);
+  if (/service[-_]?account.*\.json$/i.test(name) || /^firebase-adminsdk.*\.json$/i.test(name)) {
+    return true;
+  }
+  return /\.(db|db-wal|db-shm|log|mp4|jks|keystore|pfx|p12|key|pem|zip)$/i.test(name);
 }
 
 function addDirToZip(zipFolder: JSZip, fsDir: string) {
@@ -75,11 +83,39 @@ export async function buildFullSourceBundle(): Promise<Buffer> {
   const cliFolder = rootFolder.folder('cli');
   if (cliFolder && fs.existsSync(CLI_DIR)) addDirToZip(cliFolder, CLI_DIR);
 
-  if (fs.existsSync(WORKFLOW_FILE)) {
-    rootFolder.file('.github/workflows/windows-build.yml', fs.readFileSync(WORKFLOW_FILE));
+  const androidFolder = rootFolder.folder('android-app');
+  const androidDir = path.resolve(ROOT_DIR, 'android-app');
+  if (androidFolder && fs.existsSync(androidDir)) addDirToZip(androidFolder, androidDir);
+
+  const workflowFiles = [
+    'windows-build.yml',
+    'android-build.yml',
+    'onekey-website-check.yml',
+    'terminal-release.yml',
+  ];
+  for (const wf of workflowFiles) {
+    const wfPath = path.resolve(ROOT_DIR, '.github', 'workflows', wf);
+    if (fs.existsSync(wfPath)) {
+      rootFolder.file(`.github/workflows/${wf}`, fs.readFileSync(wfPath));
+    }
   }
 
-  for (const extraFile of ['install.ps1', 'uninstall.ps1', 'GITHUB_SETUP.md', 'Dockerfile', '.env.example']) {
+  const configFolder = rootFolder.folder('config');
+  if (configFolder) addDirToZip(configFolder, path.resolve(ROOT_DIR, 'config'));
+
+  const scriptsFolder = rootFolder.folder('scripts');
+  if (scriptsFolder) addDirToZip(scriptsFolder, path.resolve(ROOT_DIR, 'scripts'));
+
+  for (const extraFile of [
+    'install.ps1',
+    'uninstall.ps1',
+    'GITHUB_SETUP.md',
+    'RENDER-STORAGE-NOTE.md',
+    'render.yaml',
+    'Dockerfile',
+    '.dockerignore',
+    '.env.example',
+  ]) {
     const absPath = path.resolve(ROOT_DIR, extraFile);
     if (fs.existsSync(absPath)) {
       rootFolder.file(extraFile, fs.readFileSync(absPath));
@@ -99,8 +135,8 @@ export async function buildFullSourceBundle(): Promise<Buffer> {
       '1. Push this repository to GitHub (enable Actions Read & Write workflow permissions).',
       '2. Tag a release: git tag v2.0.0 && git push origin v2.0.0',
       '   .github/workflows/windows-build.yml compiles on windows-latest and publishes:',
-      '   - IRNIX-SHUT-Setup-x64.exe',
-      '   - IRNIX-SHUT-Portable-x64.exe',
+      '   - IRNIX-CAPITAL-Setup-x64.exe',
+      '   - IRNIX-CAPITAL-Portable-x64.exe',
       '   - IRNIX-SHUT-CLI-Setup-x64.exe',
       '   - IRNIX-SHUT-CLI-Portable-x64.exe',
       '   - IRNIX-SHUT-AGY-Portable-x64.exe',

@@ -4,8 +4,8 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV IRNIX_DATA_DIR=/var/data
 WORKDIR /app
-COPY package.json ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 RUN mkdir -p /var/data && chown -R node:node /app /var/data

@@ -28,17 +28,17 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(198,160,82,0.18)] pb-5">
         <div>
-          <h1 className="font-display text-2xl font-bold text-zinc-900 dark:text-white">
+          <h1 className="font-editorial text-3xl font-semibold text-[#F4F0E7]">
             Specialist AI Agents
           </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-[#A6A39B]">
             Select any specialist agent workspace, launch IRNIX Code, or run Phantom Web research.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-zinc-100 p-1 dark:bg-[#060908]">
+        <div className="flex items-center gap-1 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#101112] p-1">
           {(
             [
               { id: 'directory', label: 'All 11 Agents' },
@@ -50,10 +50,10 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
               key={tab.id}
               type="button"
               onClick={() => setSubView(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`irnix-transition rounded-md px-3 py-1.5 text-xs font-medium ${
                 subView === tab.id
-                  ? 'bg-emerald-500 text-zinc-950'
-                  : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white'
+                  ? 'bg-[#C6A052] text-[#080909]'
+                  : 'text-[#A6A39B] hover:text-[#F4F0E7]'
               }`}
             >
               {tab.label}
@@ -67,22 +67,22 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
           {IRNIX_AGENTS.map((agent) => (
             <div
               key={agent.id}
-              className="flex flex-col justify-between rounded-xl border border-emerald-500/20 bg-white p-5 dark:bg-[#0b120e]"
+              className="flex flex-col justify-between rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-5"
             >
               <div>
-                <div className="flex items-center justify-between text-xs text-zinc-500">
-                  <span className="font-semibold text-emerald-500">{agent.shortTitle}</span>
+                <div className="flex items-center justify-between text-xs text-[#A6A39B]">
+                  <span className="font-mono font-semibold text-[#C6A052]">{agent.shortTitle}</span>
                   <span>{agent.defaultRisk} Risk</span>
                 </div>
-                <h2 className="mt-2 font-display text-lg font-semibold text-zinc-900 dark:text-white">
+                <h2 className="mt-2 font-display text-lg font-semibold text-[#F4F0E7]">
                   {agent.name}
                 </h2>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p className="mt-2 text-xs leading-relaxed text-[#A6A39B]">
                   {agent.description}
                 </p>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-emerald-500/15 pt-3">
-                <span className="truncate text-[11px] text-zinc-500">
+              <div className="mt-4 flex items-center justify-between border-t border-[rgba(198,160,82,0.14)] pt-3">
+                <span className="truncate text-[11px] text-[#A6A39B]">
                   {agent.capabilities.slice(0, 2).join(' · ')}
                 </span>
                 <button
@@ -92,7 +92,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
                     else if (agent.id === 'web') setSubView('web');
                     else onOpenAgentInChat(agent.id);
                   }}
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-500 hover:text-emerald-400"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E4C783] hover:text-[#F4F0E7]"
                 >
                   <span>Open workspace</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -104,27 +104,27 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
       )}
 
       {subView === 'code' && (
-        <div className="rounded-xl border border-emerald-500/20 bg-white p-6 dark:bg-[#0b120e]">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-500/15 pb-4">
+        <div className="rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(198,160,82,0.14)] pb-4">
             <div className="flex items-center gap-3">
-              <Code2 className="h-5 w-5 text-emerald-400" />
+              <Code2 className="h-5 w-5 text-[#C6A052]" />
               <div>
-                <h2 className="font-display text-xl font-bold text-zinc-900 dark:text-white">
+                <h2 className="font-display text-xl font-semibold text-[#F4F0E7]">
                   IRNIX Code — What are we building?
                 </h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[#A6A39B]">
                   Choose Plan, Build, or Review mode and send your engineering task directly to the Coding Agent.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-zinc-100 p-1 dark:bg-[#060908]">
+            <div className="flex items-center gap-1 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#080909] p-1">
               {(['Plan', 'Build', 'Review'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setCodeMode(m)}
                   className={`rounded px-3 py-1 text-xs font-medium ${
-                    codeMode === m ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400'
+                    codeMode === m ? 'bg-[#C6A052] text-[#080909]' : 'text-[#A6A39B] hover:text-[#F4F0E7]'
                   }`}
                 >
                   {m}
@@ -139,7 +139,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
               value={codePrompt}
               onChange={(e) => setCodePrompt(e.target.value)}
               placeholder="Describe a feature, paste an error trace, or ask for a TypeScript/Python module..."
-              className="w-full rounded-xl border border-emerald-500/25 bg-zinc-50 p-4 text-sm text-zinc-900 focus:border-emerald-500 focus:outline-none dark:bg-[#060908] dark:text-white"
+              className="w-full rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#171819] p-4 text-sm text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
@@ -152,7 +152,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
                     key={ex}
                     type="button"
                     onClick={() => setCodePrompt(ex)}
-                    className="rounded-lg border border-emerald-500/20 px-3 py-1 text-xs text-zinc-500 hover:border-emerald-500/40 hover:text-emerald-400"
+                    className="rounded-lg border border-[rgba(198,160,82,0.18)] bg-[#080909] px-3 py-1 text-xs text-[#A6A39B] hover:border-[#C6A052] hover:text-[#E4C783]"
                   >
                     {ex}
                   </button>
@@ -164,7 +164,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
                   if (!codePrompt.trim()) return;
                   onOpenAgentInChat('coding', `[${codeMode} Mode] ${codePrompt.trim()}`);
                 }}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
+                className="irnix-transition inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-5 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783]"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Run in Coding Agent</span>
@@ -175,14 +175,14 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
       )}
 
       {subView === 'web' && (
-        <div className="rounded-xl border border-emerald-500/20 bg-white p-6 dark:bg-[#0b120e]">
-          <div className="flex items-center gap-3 border-b border-emerald-500/15 pb-4">
-            <Globe className="h-5 w-5 text-emerald-400" />
+        <div className="rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-6">
+          <div className="flex items-center gap-3 border-b border-[rgba(198,160,82,0.14)] pb-4">
+            <Globe className="h-5 w-5 text-[#C6A052]" />
             <div>
-              <h2 className="font-display text-xl font-bold text-zinc-900 dark:text-white">
+              <h2 className="font-display text-xl font-semibold text-[#F4F0E7]">
                 Phantom Web — Grounded Web Intelligence
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-[#A6A39B]">
                 Search live web sources, compare products or documentation, and generate cited research reports.
               </p>
             </div>
@@ -194,7 +194,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
               value={webPrompt}
               onChange={(e) => setWebPrompt(e.target.value)}
               placeholder="Search, compare topics, or paste a question for live Search-grounded research..."
-              className="w-full rounded-xl border border-emerald-500/25 bg-zinc-50 px-4 py-3 text-sm text-zinc-900 focus:border-emerald-500 focus:outline-none dark:bg-[#060908] dark:text-white"
+              className="w-full rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#171819] px-4 py-3 text-sm text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
             <div className="flex justify-end">
               <button
@@ -203,7 +203,7 @@ export const AgentsWorkspace: React.FC<AgentsWorkspaceProps> = ({ onOpenAgentInC
                   if (!webPrompt.trim()) return;
                   onOpenAgentInChat('web', webPrompt.trim());
                 }}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
+                className="irnix-transition inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-5 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783]"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Start Web Research</span>
@@ -263,11 +263,11 @@ export const OfficeSuiteView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-zinc-900 dark:text-white">
+      <div className="border-b border-[rgba(198,160,82,0.18)] pb-5">
+        <h1 className="font-editorial text-3xl font-semibold text-[#F4F0E7]">
           IRNIX Office Productivity Mode
         </h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-sm text-[#A6A39B]">
           Draft emails, structure documents, analyze spreadsheet data, build slide decks, and translate content.
         </p>
       </div>
@@ -280,10 +280,10 @@ export const OfficeSuiteView: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setTaskType(t.id)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`irnix-transition inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium ${
                 taskType === t.id
-                  ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
-                  : 'border-emerald-500/20 bg-white text-zinc-700 hover:border-emerald-500/40 dark:bg-[#0b120e] dark:text-zinc-300'
+                  ? 'border-[#C6A052] bg-[#C6A052] text-[#080909]'
+                  : 'border-[rgba(198,160,82,0.20)] bg-[#101112] text-[#A6A39B] hover:border-[#C6A052] hover:text-[#F4F0E7]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -296,18 +296,18 @@ export const OfficeSuiteView: React.FC = () => {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form
           onSubmit={handleGenerate}
-          className="space-y-4 rounded-xl border border-emerald-500/20 bg-white p-5 dark:bg-[#0b120e]"
+          className="space-y-4 rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-5"
         >
           {taskType === 'email' && (
             <div>
-              <label htmlFor="office-tone" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="office-tone" className="block text-xs font-medium text-[#A6A39B]">
                 Tone
               </label>
               <select
                 id="office-tone"
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-emerald-500/20 bg-zinc-50 px-3 py-2 text-sm dark:bg-[#060908]"
+                className="mt-1 w-full rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-3 py-2 text-sm text-[#F4F0E7]"
               >
                 <option>Executive</option>
                 <option>Concise &amp; Direct</option>
@@ -319,7 +319,7 @@ export const OfficeSuiteView: React.FC = () => {
 
           {taskType === 'translate' && (
             <div>
-              <label htmlFor="office-lang" className="block text-xs font-medium text-zinc-400">
+              <label htmlFor="office-lang" className="block text-xs font-medium text-[#A6A39B]">
                 Target Language
               </label>
               <input
@@ -327,13 +327,13 @@ export const OfficeSuiteView: React.FC = () => {
                 type="text"
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-emerald-500/20 bg-zinc-50 px-3 py-2 text-sm dark:bg-[#060908]"
+                className="mt-1 w-full rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-3 py-2 text-sm text-[#F4F0E7]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="office-input" className="block text-xs font-medium text-zinc-400">
+            <label htmlFor="office-input" className="block text-xs font-medium text-[#A6A39B]">
               {taskType === 'spreadsheet'
                 ? 'Paste CSV rows or describe your spreadsheet problem'
                 : 'Task brief or source text'}
@@ -344,24 +344,24 @@ export const OfficeSuiteView: React.FC = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Enter instructions, meeting notes, CSV data, or text to process..."
-              className="mt-1.5 w-full rounded-xl border border-emerald-500/25 bg-zinc-50 p-3.5 text-sm text-zinc-900 focus:border-emerald-500 focus:outline-none dark:bg-[#060908] dark:text-white"
+              className="mt-1.5 w-full rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#171819] p-3.5 text-sm text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
             />
           </div>
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          {error && <p className="text-xs text-[#E8A3A3]">{error}</p>}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-60"
+            className="irnix-transition w-full rounded-lg bg-[#C6A052] px-5 py-2.5 text-sm font-semibold text-[#080909] hover:bg-[#E4C783] disabled:opacity-60"
           >
             {loading ? 'Generating...' : 'Generate Office Output'}
           </button>
         </form>
 
-        <div className="flex flex-col rounded-xl border border-emerald-500/20 bg-white p-5 dark:bg-[#0b120e]">
-          <div className="flex items-center justify-between border-b border-emerald-500/15 pb-3">
-            <span className="font-display text-sm font-semibold text-zinc-900 dark:text-white">
+        <div className="flex flex-col rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#101112] p-5">
+          <div className="flex items-center justify-between border-b border-[rgba(198,160,82,0.14)] pb-3">
+            <span className="font-display text-sm font-semibold text-[#F4F0E7]">
               Output Preview
             </span>
             {output && (
@@ -372,7 +372,7 @@ export const OfficeSuiteView: React.FC = () => {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-500"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E4C783]"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -383,7 +383,7 @@ export const OfficeSuiteView: React.FC = () => {
             {output ? (
               <MarkdownRenderer content={output} />
             ) : (
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-[#A6A39B]">
                 Your formatted Office output will appear here ready to copy or export.
               </p>
             )}

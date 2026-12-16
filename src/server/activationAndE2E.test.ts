@@ -94,7 +94,7 @@ test('Scenario 1 & 13: Windows wrappers, auto-bootstrap install logic, space-saf
   assert.match(uninstallPs, /deactivate/);
   assert.match(rootInstall, /\$ActivationUrl/);
   assert.match(rootInstall, /cfg\['activationUrl'\]\s*=/);
-  assert.match(generatedInstall, /activationUrl\s*=\s*\$BaseUrl/);
+  assert.match(generatedInstall, /(?:\["activationUrl"\]|activationUrl)\s*=\s*\$BaseUrl/);
 
   // Compiled CLI entrypoints present & respond cleanly to --help
   assert.equal(fs.existsSync(IRNIX_BIN), true, 'cli/dist/irnix.js must be compiled');
@@ -546,4 +546,75 @@ test('Rate limiter blocks excessive activation polling / brute force with positi
   const blocked = limiter.check('session:1.2.3.4', 5, 60_000, base + 1000);
   assert.equal(blocked.allowed, false);
   assert.ok(blocked.retryAfterSeconds >= 1);
+});
+
+test('CLI config defaults to centralized HTTPS production URL, tolerates UTF-8 BOM, and migrates stale localhost:3000 without breaking IRNIX_DEV=1', async () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'irnix-cfg-migrate-'));
+  const prevEnv = {
+    IRNIX_HOME: process.env.IRNIX_HOME,
+    IRNIX_ACTIVATION_URL: process.env.IRNIX_ACTIVATION_URL,
+    IRNIX_STUDIO_URL: process.env.IRNIX_STUDIO_URL,
+    IRNIX_DEV: process.env.IRNIX_DEV,
+    IRNIX_PRODUCTION_URL: process.env.IRNIX_PRODUCTION_URL,
+  };
+
+  try {
+    process.env.IRNIX_HOME = tmpHome;
+    delete process.env.IRNIX_ACTIVATION_URL;
+    delete process.env.IRNIX_STUDIO_URL;
+    delete process.env.IRNIX_DEV;
+    delete process.env.IRNIX_PRODUCTION_URL;
+
+    const { getCliConfig, getIrnixHomeDir } = await import('../../cli/dist/auth.js');
+    const { DEFAULT_PRODUCTION_URL } = await import('../../cli/dist/productionConfig.js');
+    const { getActivationServerUrl } = await import('../../cli/dist/deviceActivation.js');
+    const configPath = path.join(getIrnixHomeDir(), 'config.json');
+
+    // 1. Fresh install has zero localhost:3000 defaults
+    const fresh = getCliConfig();
+    assert.equal(fresh.studioUrl, DEFAULT_PRODUCTION_URL);
+    assert.equal(fresh.activationUrl, DEFAULT_PRODUCTION_URL);
+    assert.match(fresh.studioUrl, /^https:\/\//);
+
+    // 2. Legacy BOM-prefixed config with localhost:3000 migrates cleanly while keeping model & ollamaUrl
+    fs.writeFileSync(
+      configPath,
+      '\uFEFF' +
+        JSON.stringify({
+          model: 'Custom-Model-Test',
+          thinkingLevel: 'Medium',
+          ollamaUrl: 'http://localhost:11434',
+          studioUrl: 'http://localhost:3000',
+          activationUrl: 'http://127.0.0.1:3000',
+        }),
+      'utf8'
+    );
+    const migrated = getCliConfig();
+    assert.equal(migrated.studioUrl, DEFAULT_PRODUCTION_URL);
+    assert.equal(migrated.activationUrl, DEFAULT_PRODUCTION_URL);
+    assert.equal(migrated.model, 'Custom-Model-Test');
+    assert.equal(migrated.ollamaUrl, 'http://localhost:11434');
+    assert.equal(getActivationServerUrl(), DEFAULT_PRODUCTION_URL);
+
+    // 3. Explicit IRNIX_DEV=1 allows intentional local server development
+    process.env.IRNIX_DEV = '1';
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({
+        studioUrl: 'http://localhost:3000',
+        activationUrl: 'http://localhost:3000',
+      }),
+      'utf8'
+    );
+    const devCfg = getCliConfig();
+    assert.equal(devCfg.studioUrl, 'http://localhost:3000');
+    assert.equal(getActivationServerUrl(), 'http://localhost:3000');
+  } finally {
+    process.env.IRNIX_HOME = prevEnv.IRNIX_HOME;
+    process.env.IRNIX_ACTIVATION_URL = prevEnv.IRNIX_ACTIVATION_URL;
+    process.env.IRNIX_STUDIO_URL = prevEnv.IRNIX_STUDIO_URL;
+    process.env.IRNIX_DEV = prevEnv.IRNIX_DEV;
+    process.env.IRNIX_PRODUCTION_URL = prevEnv.IRNIX_PRODUCTION_URL;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
 });

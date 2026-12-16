@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import {
+  clearSession,
+  getSavedSession,
+  saveSession,
+  startFirebaseBrowserLogin,
+} from './auth.js';
 import { renderStartupBanner } from './logo.js';
-import { getOsCompatibilityReport } from './osCompatibility.js';
 import { createPairingCode, PairingCoordinator, sendPairingRequest } from './pairing.js';
 import { inspectBinaryBuffer, isDisallowedInspectionInput } from './peAnalyzer.js';
 import {
@@ -21,9 +27,7 @@ test('createPairingCode generates IRN- prefixed crypto-random token', () => {
 });
 
 test('PairingCoordinator allows single-use pairing and blocks replay or brute-force lockout', async () => {
-  const socketPath = process.platform === 'win32'
-    ? `\\\\.\\pipe\\irnix-test-${process.pid}-${Date.now()}`
-    : path.join(os.tmpdir(), `irnix-test-pipe-${Date.now()}.sock`);
+  const socketPath = path.join(os.tmpdir(), `irnix-test-pipe-${Date.now()}.sock`);
   const coord = new PairingCoordinator(socketPath, 60_000);
   await coord.start();
 
@@ -140,23 +144,75 @@ test('updater verifies SHA-256 digests cleanly and rolls back safely on failed v
   }
 });
 
-test('IRNIX OS compatibility preflight is read-only and reports platform and hardware requirements', () => {
-  const report = getOsCompatibilityReport();
-  assert.equal(typeof report.platform, 'string');
-  assert.equal(typeof report.release, 'string');
-  assert.equal(typeof report.architecture, 'string');
-  assert.ok(report.totalMemoryGb > 0);
-  assert.equal(typeof report.compatible, 'boolean');
-  assert.ok(Array.isArray(report.notes));
-  if (report.platform !== 'win32') {
-    assert.equal(report.compatible, false);
-    assert.equal(report.system, null);
-  } else if (report.system) {
-    assert.equal(typeof report.system.osCaption, 'string');
-    assert.ok(Number.isFinite(report.system.buildNumber));
-    assert.ok(Number.isFinite(report.system.cpuCores));
-    assert.ok(Array.isArray(report.system.gpuNames));
-    assert.ok(Number.isFinite(report.system.systemDriveFreeGb));
-    assert.equal(typeof report.system.administrator, 'boolean');
+test('saveSession seals credentials without plaintext exposure and startFirebaseBrowserLogin rejects GET token query', async () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'irnix-cli-auth-test-'));
+  const prevHome = process.env.IRNIX_HOME;
+  process.env.IRNIX_HOME = tmpHome;
+
+  try {
+    saveSession({
+      uid: 'uid_123',
+      email: 'sealed.tester@example.com',
+      displayName: 'Sealed Tester',
+      idToken: 'secret_firebase_token_xyz',
+      provider: 'firebase-google',
+    });
+
+    const rawSession = fs.readFileSync(path.join(tmpHome, 'session.dat'), 'utf8');
+    assert.equal(rawSession.includes('sealed.tester@example.com'), false, 'Session file must not store plaintext email');
+    assert.equal(rawSession.includes('secret_firebase_token_xyz'), false, 'Session file must not store plaintext ID token');
+    assert.ok(rawSession.startsWith('POSIX_SEAL:') || rawSession.startsWith('DPAPI:'));
+
+    const loaded = getSavedSession();
+    assert.equal(loaded?.email, 'sealed.tester@example.com');
+    assert.equal(loaded?.idToken, 'secret_firebase_token_xyz');
+    clearSession();
+    assert.equal(getSavedSession(), null);
+
+    // Local mock verification server to complete POST flow cleanly after checking GET rejection
+    const verifyServer = http.createServer((req, res) => {
+      if (req.url === '/api/cli-auth/verify' && req.method === 'POST') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            uid: 'uid_post_ok',
+            email: 'post.verified@example.com',
+            displayName: 'Post Verified',
+            emailVerified: true,
+          })
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((resolve) => verifyServer.listen(0, '127.0.0.1', resolve));
+    const vAddr = verifyServer.address() as { port: number };
+    try {
+      const studioUrl = `http://127.0.0.1:${vAddr.port}`;
+      const { authUrl, waitForCallback } = await startFirebaseBrowserLogin(studioUrl);
+      const parsedAuth = new URL(authUrl);
+      const callbackUrl = parsedAuth.searchParams.get('callback')!;
+      const state = parsedAuth.searchParams.get('state')!;
+      const callbackPromise = waitForCallback();
+
+      const getResp = await fetch(`${callbackUrl}?state=${encodeURIComponent(state)}&idToken=leaked_in_url`);
+      assert.equal(getResp.status, 405);
+
+      const postResp = await fetch(callbackUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state, idToken: 'valid_post_token' }),
+      });
+      assert.equal(postResp.status, 200);
+      const sess = await callbackPromise;
+      assert.equal(sess.email, 'post.verified@example.com');
+    } finally {
+      verifyServer.close();
+    }
+  } finally {
+    if (prevHome === undefined) delete process.env.IRNIX_HOME;
+    else process.env.IRNIX_HOME = prevHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
   }
 });

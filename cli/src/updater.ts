@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { getCliConfig, getIrnixHomeDir, saveCliConfig } from './auth.js';
+import { assertSecureActivationUrl } from './deviceActivation.js';
 
 export interface ManifestArtifact {
   id: string;
@@ -70,6 +71,27 @@ export function copyDirRecursive(srcDir: string, dstDir: string): void {
   }
 }
 
+function replaceExecutableWithWindowsLockSafeRename(targetExe: string, stagedExe: string): void {
+  const oldExe = `${targetExe}.old`;
+  try {
+    if (fs.existsSync(oldExe)) {
+      fs.rmSync(oldExe, { force: true });
+    }
+  } catch {
+    // Ignore stale .old still locked by another session
+  }
+  try {
+    fs.copyFileSync(stagedExe, targetExe);
+    return;
+  } catch {
+    if (fs.existsSync(targetExe)) {
+      const fallbackOld = `${targetExe}.${Date.now()}.old`;
+      fs.renameSync(targetExe, fallbackOld);
+    }
+    fs.copyFileSync(stagedExe, targetExe);
+  }
+}
+
 export function applyStagedUpdateWithRollback(opts: {
   installAppDir: string;
   stagedAppDir: string;
@@ -87,9 +109,25 @@ export function applyStagedUpdateWithRollback(opts: {
 
   try {
     if (fs.existsSync(installAppDir)) {
-      fs.rmSync(installAppDir, { recursive: true, force: true });
+      try {
+        fs.rmSync(installAppDir, { recursive: true, force: true });
+      } catch {
+        // On Windows, a running irnix.exe inside binDir cannot be unlinked directly;
+        // fallback below renames locked EXEs out of the way before copying.
+      }
     }
-    copyDirRecursive(stagedAppDir, installAppDir);
+    fs.mkdirSync(installAppDir, { recursive: true });
+    for (const entry of fs.readdirSync(stagedAppDir, { withFileTypes: true })) {
+      const s = path.join(stagedAppDir, entry.name);
+      const d = path.join(installAppDir, entry.name);
+      if (entry.isDirectory()) {
+        copyDirRecursive(s, d);
+      } else if (entry.name.toLowerCase().endsWith('.exe')) {
+        replaceExecutableWithWindowsLockSafeRename(d, s);
+      } else {
+        fs.copyFileSync(s, d);
+      }
+    }
 
     if (verifyFn && !verifyFn(installAppDir)) {
       throw new Error('Post-update verification failed.');
@@ -97,10 +135,14 @@ export function applyStagedUpdateWithRollback(opts: {
     return { ok: true, rolledBack: false };
   } catch (err) {
     if (fs.existsSync(backupDir)) {
-      if (fs.existsSync(installAppDir)) {
-        fs.rmSync(installAppDir, { recursive: true, force: true });
+      try {
+        if (fs.existsSync(installAppDir)) {
+          fs.rmSync(installAppDir, { recursive: true, force: true });
+        }
+        copyDirRecursive(backupDir, installAppDir);
+      } catch {
+        // Best-effort file restore
       }
-      copyDirRecursive(backupDir, installAppDir);
     }
     return {
       ok: false,
@@ -141,8 +183,12 @@ async function runGitHubExeUpdate(
   }
 
   const sumsAsset = release.assets.find((a) => a.name === 'SHA256SUMS.txt');
-  const irnixAsset = release.assets.find((a) => a.name === 'IRNIX-SHUT-CLI-Portable-x64.exe');
-  const agyAsset = release.assets.find((a) => a.name === 'IRNIX-SHUT-AGY-Portable-x64.exe');
+  const irnixAsset = release.assets.find(
+    (a) => a.name === 'IRNIX-SHUT-CLI-Portable-x64.exe' || a.name === 'irnix.exe'
+  );
+  const agyAsset = release.assets.find(
+    (a) => a.name === 'IRNIX-SHUT-AGY-Portable-x64.exe' || a.name === 'agy.exe'
+  );
 
   if (!sumsAsset || !irnixAsset || !agyAsset) {
     return {
@@ -223,7 +269,8 @@ export async function runCliUpdate(currentVersion: string): Promise<{
     return runGitHubExeUpdate(currentVersion, cfg.githubRepo);
   }
 
-  const manifestUrl = cfg.manifestUrl || `${cfg.studioUrl.replace(/\/+$/, '')}/api/releases/manifest.json`;
+  const rawManifestUrl = cfg.manifestUrl || `${cfg.studioUrl.replace(/\/+$/, '')}/api/releases/manifest.json`;
+  const manifestUrl = assertSecureActivationUrl(rawManifestUrl);
   const resp = await fetch(manifestUrl);
   if (!resp.ok) {
     return { status: 'failed', message: `Release server returned HTTP ${resp.status} from ${manifestUrl}.` };
@@ -242,7 +289,8 @@ export async function runCliUpdate(currentVersion: string): Promise<{
     };
   }
 
-  const dlResp = await fetch(cliArtifact.url);
+  const safeBundleUrl = assertSecureActivationUrl(cliArtifact.url);
+  const dlResp = await fetch(safeBundleUrl);
   if (!dlResp.ok) {
     return { status: 'failed', message: `Failed to download update bundle: HTTP ${dlResp.status}.` };
   }

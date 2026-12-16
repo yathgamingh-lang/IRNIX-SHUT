@@ -8,7 +8,7 @@
     "agy": "dist/agy.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"const fs=require('fs'),cp=require('child_process');if(fs.existsSync('../scripts/sync-production-config.mjs'))cp.execFileSync(process.execPath,['scripts/sync-production-config.mjs'],{cwd:'..',stdio:'inherit'});\" && tsc",
     "test": "tsx --test src/cli.test.ts",
     "build:exe": "npm run build && node scripts/build-sea.mjs"
   },

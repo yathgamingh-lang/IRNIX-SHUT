@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getCliConfig, getIrnixHomeDir } from './auth.js';
+import { getCliConfig, getIrnixHomeDir, isLoopbackHttpUrl } from './auth.js';
 
 export interface DeviceRegistrationRecord {
   version: 1;
@@ -289,7 +289,13 @@ export async function verifyStoredDeviceWithServer(
   | { state: 'network_error'; message: string }
 > {
   const envOverride = (process.env.IRNIX_ACTIVATION_URL || '').trim();
-  const serverUrl = assertSecureActivationUrl(overrideUrl || envOverride || record.serverUrl || getActivationServerUrl());
+  const allowDevLocalhost = process.env.IRNIX_DEV === '1';
+  const rawCandidate =
+    overrideUrl ||
+    envOverride ||
+    (!allowDevLocalhost && isLoopbackHttpUrl(record.serverUrl) ? getActivationServerUrl() : record.serverUrl) ||
+    getActivationServerUrl();
+  const serverUrl = assertSecureActivationUrl(rawCandidate);
   try {
     const resp = await fetch(`${serverUrl}/api/activation/verify-device`, {
       method: 'POST',
@@ -407,22 +413,41 @@ export async function ensureDeviceRegisteredAndVerified(opts: {
       }
     } else if (loaded.status === 'valid') {
       const envOverride = (process.env.IRNIX_ACTIVATION_URL || '').trim();
-      const targetUrl = opts.explicitServerUrl
-        ? serverUrl
-        : envOverride
-          ? assertSecureActivationUrl(envOverride)
-          : loaded.record.serverUrl || serverUrl;
+      const allowDevLocalhost = process.env.IRNIX_DEV === '1';
+      let targetUrl: string;
+      let migratedFromLocalhost = false;
+      if (opts.explicitServerUrl) {
+        targetUrl = serverUrl;
+      } else if (envOverride) {
+        targetUrl = assertSecureActivationUrl(envOverride);
+      } else if (!allowDevLocalhost && isLoopbackHttpUrl(loaded.record.serverUrl)) {
+        targetUrl = serverUrl;
+        migratedFromLocalhost = true;
+      } else {
+        targetUrl = loaded.record.serverUrl || serverUrl;
+      }
+
       const check = await verifyStoredDeviceWithServer(
         { ...loaded.record, serverUrl: targetUrl },
         opts.cliVersion,
-        opts.explicitServerUrl ? targetUrl : undefined
+        targetUrl
       );
       if (check.state === 'active') {
+        const effectiveRecord = migratedFromLocalhost
+          ? { ...loaded.record, serverUrl: targetUrl }
+          : loaded.record;
+        if (migratedFromLocalhost) {
+          try {
+            saveDeviceRegistration(effectiveRecord);
+          } catch {
+            // Non-fatal if credential write skipped
+          }
+        }
         return {
           ok: true,
           alreadyRegistered: true,
           message: 'Device permanently registered and verified.',
-          registration: loaded.record,
+          registration: effectiveRecord,
         };
       }
       if (check.state === 'network_error') {
@@ -432,10 +457,16 @@ export async function ensureDeviceRegisteredAndVerified(opts: {
           message: `Activation server unavailable (${targetUrl}): ${check.message}. Connect to the internet and try 'irnix' again.`,
         };
       }
-      // Revoked or invalid -> clear stale credential and require fresh activation
+      // Revoked, invalid, or old localhost token unrecognized by production -> clear stale credential and require fresh activation
       clearDeviceRegistration();
       if (!opts.quiet) {
-        console.log(`\x1b[33mNotice:\x1b[0m ${check.message}`);
+        if (migratedFromLocalhost) {
+          console.log(
+            `\x1b[33mNotice:\x1b[0m Migrated from legacy localhost endpoint to ${targetUrl}. Please complete one-time activation on this PC.`
+          );
+        } else {
+          console.log(`\x1b[33mNotice:\x1b[0m ${check.message}`);
+        }
         console.log('Initiating fresh PC activation...\n');
       }
     }
@@ -492,13 +523,13 @@ export async function ensureDeviceRegisteredAndVerified(opts: {
 
   if (!opts.quiet) {
     console.log('');
-    console.log('\x1b[38;2;74;222;128mIRNIX SHUT ACTIVATION\x1b[0m');
+    console.log('\x1b[1m\x1b[38;2;198;160;82mIRNIX SHUT ACTIVATION\x1b[0m');
     console.log('');
     console.log(`Your session code: \x1b[1m${sessionRespData.sessionCode}\x1b[0m`);
     console.log('');
     console.log('Open CMD and enter:');
     console.log('');
-    console.log(`  \x1b[36magy ${sessionRespData.sessionCode}\x1b[0m`);
+    console.log(`  \x1b[38;2;228;199;131magy ${sessionRespData.sessionCode}\x1b[0m`);
     console.log('');
     console.log(`Waiting for verification... (expires in ${sessionRespData.ttlSeconds}s)`);
   }
@@ -654,7 +685,12 @@ export async function revokeCurrentDevice(explicitServerUrl?: string): Promise<{
     return { ok: true, message: 'Corrupted local registration credential cleared.' };
   }
 
-  const serverUrl = assertSecureActivationUrl(explicitServerUrl || loaded.record.serverUrl);
+  const allowDevLocalhost = process.env.IRNIX_DEV === '1';
+  const rawServer =
+    explicitServerUrl ||
+    process.env.IRNIX_ACTIVATION_URL ||
+    (!allowDevLocalhost && isLoopbackHttpUrl(loaded.record.serverUrl) ? getActivationServerUrl() : loaded.record.serverUrl);
+  const serverUrl = assertSecureActivationUrl(rawServer);
   try {
     const resp = await fetch(`${serverUrl}/api/activation/revoke`, {
       method: 'POST',

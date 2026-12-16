@@ -21,3 +21,13 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_POOLED
+        sync: false
+      - key: IRNIX_ADMIN_EMAIL
+        sync: false
+      - key: IRNIX_ADMIN_LOCK_USERNAME
+        sync: false
+      - key: IRNIX_ADMIN_LOCK_PASSWORD
+        sync: false

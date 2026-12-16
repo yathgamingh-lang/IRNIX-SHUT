@@ -48,9 +48,10 @@ if (-not $KeepRegistration) {
 
 $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if ($UserPath) {
+  $BinNorm = $BinDir.TrimEnd('\')
   $Filtered = ($UserPath -split ';') | Where-Object {
     $trimmed = $_.Trim()
-    $trimmed -ne '' -and $trimmed.TrimEnd('\') -ine $BinDir.TrimEnd('\')
+    $trimmed -ne '' -and ($trimmed.TrimEnd('\').ToLowerInvariant() -ne $BinNorm.ToLowerInvariant())
   }
   [Environment]::SetEnvironmentVariable('Path', ($Filtered -join ';'), 'User')
   Write-Host "[IRNIX] Removed '$BinDir' from User PATH." -ForegroundColor Green
@@ -70,8 +71,12 @@ public class IrnixUninstallEnv {
 } catch {}
 
 if (Test-Path -LiteralPath $InstallRoot) {
-  Remove-Item -LiteralPath $InstallRoot -Recurse -Force
-  Write-Host "[IRNIX] Removed $InstallRoot." -ForegroundColor Green
+  try {
+    Remove-Item -LiteralPath $InstallRoot -Recurse -Force
+    Write-Host "[IRNIX] Removed $InstallRoot." -ForegroundColor Green
+  } catch {
+    Write-Host "[IRNIX WARN] Some files in $InstallRoot may be locked by another terminal. Close open terminals and re-run uninstall." -ForegroundColor Yellow
+  }
 }
 
 if ($PurgeData -and (Test-Path -LiteralPath $ConfigDir)) {

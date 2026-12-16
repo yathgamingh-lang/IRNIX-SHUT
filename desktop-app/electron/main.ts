@@ -2,8 +2,8 @@ import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, saf
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { closeDesktopDb, getDesktopDb } from './database';
-import * as winCtrl from './windowsControl';
+import { closeDesktopDb, getDesktopDb } from './database.js';
+import * as winCtrl from './windowsControl.js';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -15,6 +15,7 @@ if (!gotTheLock) {
 }
 
 const ALLOWED_PROVIDERS = new Set(['gemini', 'ollama', 'custom', 'openai', 'anthropic']);
+const ALLOWED_KV_KEYS = new Set(['backendUrl', 'settings', 'lastTab', 'activeWorkspace']);
 
 function getSecretsPath() {
   return path.join(app.getPath('userData'), 'irnix-secrets.json');
@@ -52,14 +53,31 @@ function registerSafeHandle<Args extends unknown[], R>(
   });
 }
 
+function readEncryptedVault(): Record<string, string> {
+  const file = getSecretsPath();
+  if (!fs.existsSync(file)) return Object.create(null);
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
+    const clean: Record<string, string> = Object.create(null);
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+        clean[k] = v;
+      }
+    }
+    return clean;
+  } catch {
+    return Object.create(null);
+  }
+}
+
 function createWindow() {
   const iconPng = path.join(__dirname, '../assets/icon.png');
   mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 860,
+    width: 1400,
+    height: 880,
     minWidth: 1024,
     minHeight: 700,
-    backgroundColor: '#050607',
+    backgroundColor: '#080909',
     title: 'IRNIX CAPITAL',
     icon: fs.existsSync(iconPng) ? iconPng : undefined,
     webPreferences: {
@@ -104,6 +122,15 @@ app.whenReady().then(() => {
     mainWindow.focus();
     mainWindow.webContents.send('irnix:hotkey-activate');
   });
+
+  registerSafeHandle('runtime:getInfo', () => ({
+    appName: 'IRNIX CAPITAL',
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    isPackaged: app.isPackaged,
+    userDataDir: app.getPath('userData'),
+  }));
 
   registerSafeHandle('windows:getTelemetry', () => winCtrl.getSystemTelemetry());
 
@@ -181,6 +208,14 @@ app.whenReady().then(() => {
     return { ok: true, dataUrl: sources[0].thumbnail.toDataURL(), name: sources[0].name };
   });
 
+  registerSafeHandle('windows:setStartupOnBoot', (_e, enabled: unknown) => {
+    const openAtLogin = Boolean(enabled);
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      app.setLoginItemSettings({ openAtLogin });
+    }
+    return { ok: true, openAtLogin };
+  });
+
   registerSafeHandle('security:setEmergencyStop', (_e, active: unknown) => {
     emergencyStop = Boolean(active);
     return { emergencyStop };
@@ -194,37 +229,78 @@ app.whenReady().then(() => {
       return { ok: false, message: 'Windows DPAPI encryption unavailable.' };
     }
     const encrypted = safeStorage.encryptString(rawKey.trim()).toString('base64');
-    const file = getSecretsPath();
-    const current: Record<string, string> = Object.create(null);
-    if (fs.existsSync(file)) {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
-      for (const [k, v] of Object.entries(parsed)) {
-        if (ALLOWED_PROVIDERS.has(k) && typeof v === 'string') {
-          current[k] = v;
-        }
-      }
-    }
+    const current = readEncryptedVault();
     current[provider] = encrypted;
-    fs.writeFileSync(file, JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    fs.writeFileSync(getSecretsPath(), JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
     return { ok: true };
   });
 
   registerSafeHandle('secrets:hasProviderKey', (_e, provider: unknown) => {
     if (typeof provider !== 'string' || !ALLOWED_PROVIDERS.has(provider)) return false;
-    const file = getSecretsPath();
-    if (!fs.existsSync(file)) return false;
-    const current = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
+    const current = readEncryptedVault();
     return Object.prototype.hasOwnProperty.call(current, provider) && Boolean(current[provider]);
+  });
+
+  registerSafeHandle('secrets:savePluginSecret', (_e, pluginId: unknown, secretKey: unknown, rawValue: unknown) => {
+    if (
+      typeof pluginId !== 'string' ||
+      !/^[a-zA-Z0-9_-]+$/.test(pluginId) ||
+      typeof secretKey !== 'string' ||
+      !/^[a-zA-Z0-9_-]+$/.test(secretKey) ||
+      typeof rawValue !== 'string'
+    ) {
+      return { ok: false, message: 'Invalid plugin secret parameters.' };
+    }
+    const vaultKey = `plugin:${pluginId}:${secretKey}`;
+    const current = readEncryptedVault();
+    if (!rawValue.trim()) {
+      delete current[vaultKey];
+      fs.writeFileSync(getSecretsPath(), JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
+      return { ok: true };
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, message: 'Windows DPAPI encryption unavailable.' };
+    }
+    current[vaultKey] = safeStorage.encryptString(rawValue.trim()).toString('base64');
+    fs.writeFileSync(getSecretsPath(), JSON.stringify(current, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    return { ok: true };
+  });
+
+  registerSafeHandle('secrets:hasPluginSecret', (_e, pluginId: unknown, secretKey: unknown) => {
+    if (typeof pluginId !== 'string' || typeof secretKey !== 'string') return false;
+    const vaultKey = `plugin:${pluginId}:${secretKey}`;
+    const current = readEncryptedVault();
+    return Object.prototype.hasOwnProperty.call(current, vaultKey) && Boolean(current[vaultKey]);
+  });
+
+  registerSafeHandle('kv:get', (_e, key: unknown) => {
+    if (typeof key !== 'string' || !ALLOWED_KV_KEYS.has(key)) return null;
+    const activeDb = getDesktopDb();
+    const row = activeDb.prepare('SELECT value FROM kv_settings WHERE key = ?').get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  });
+
+  registerSafeHandle('kv:set', (_e, key: unknown, value: unknown) => {
+    if (typeof key !== 'string' || !ALLOWED_KV_KEYS.has(key)) {
+      return { ok: false };
+    }
+    const activeDb = getDesktopDb();
+    if (value === null || value === undefined) {
+      activeDb.prepare('DELETE FROM kv_settings WHERE key = ?').run(key);
+      return { ok: true };
+    }
+    activeDb.prepare('INSERT OR REPLACE INTO kv_settings (key, value) VALUES (?, ?)').run(key, String(value));
+    return { ok: true };
   });
 
   try {
     const iconPath = path.join(__dirname, '../assets/icon.png');
     if (fs.existsSync(iconPath)) {
       tray = new Tray(iconPath);
-      tray.setToolTip('IRNIX SHUT AI');
+      tray.setToolTip('IRNIX CAPITAL');
       tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: 'Show IRNIX SHUT', click: () => mainWindow?.show() },
+          { label: 'Show IRNIX CAPITAL', click: () => mainWindow?.show() },
           { label: 'Quit', click: () => app.quit() },
         ])
       );

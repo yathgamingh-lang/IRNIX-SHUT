@@ -482,8 +482,14 @@ test('NL Mobile Command Parser, Smart Call Control CRUD/Events & Admin Distribut
 
     // Distribution Config defaults empty & rejects insecure/invalid inputs
     const defaultCfg = ctx.service.getDistributionConfig();
-    assert.equal(defaultCfg.capitalExeUrl, '');
-    assert.equal(defaultCfg.rivalriApkUrl, '');
+    assert.equal(
+      defaultCfg.capitalExeUrl,
+      'https://www.mediafire.com/file/y3ynvesrpof5tyi/irnix-shut-windows-x64.zip/file'
+    );
+    assert.equal(
+      defaultCfg.rivalriApkUrl,
+      'https://github.com/yathgamingh-lang/IRNIX-SHUT/releases/tag/v1.0.0'
+    );
 
     const badDistResp = await fetch(`${ctx.baseUrl}/api/distribution/config`, {
       method: 'PUT',

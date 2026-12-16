@@ -21,7 +21,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[0.85em] text-emerald-700 dark:text-emerald-300"
+          className="rounded bg-[#C6A052]/12 px-1.5 py-0.5 font-mono text-[0.85em] text-[#E4C783]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -29,7 +29,7 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
       return (
-        <strong key={i} className="font-semibold text-zinc-900 dark:text-white">
+        <strong key={i} className="font-semibold text-[#F4F0E7]">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -44,7 +44,7 @@ function renderInline(text: string): React.ReactNode[] {
             href={href}
             target="_blank"
             rel="noreferrer noopener"
-            className="underline decoration-emerald-500/50 text-emerald-600 hover:text-emerald-400 dark:text-emerald-300"
+            className="text-[#E4C783] underline decoration-[#C6A052]/60 hover:text-[#F4F0E7]"
           >
             {label}
           </a>
@@ -66,20 +66,20 @@ const CodeBlock: React.FC<{ language: string; code: string }> = ({ language, cod
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-lg border border-emerald-500/20 bg-[#050807] text-zinc-100">
-      <div className="flex items-center justify-between border-b border-emerald-500/15 bg-[#0a130e] px-3 py-1.5 text-xs text-zinc-400">
-        <span className="font-mono">{language || 'code'}</span>
+    <div className="my-3 overflow-hidden rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#080909] text-[#F4F0E7]">
+      <div className="flex items-center justify-between border-b border-[rgba(198,160,82,0.16)] bg-[#101112] px-3 py-1.5 text-xs text-[#A6A39B]">
+        <span className="font-mono text-[#C6A052]">{language || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs text-zinc-300 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+          className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs text-[#A6A39B] transition-colors hover:bg-[#171819] hover:text-[#E4C783]"
           aria-label="Copy code snippet"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-emerald-100/90">
+      <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-[#F4F0E7]/90">
         <code>{code}</code>
       </pre>
     </div>
@@ -113,7 +113,6 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         const line = lines[idx];
         const trimmed = line.trim();
 
-        // Detect Markdown Pipe Table
         if (trimmed.startsWith('|') && idx + 1 < lines.length && isTableSeparator(lines[idx + 1])) {
           const headers = parseTableRow(trimmed);
           idx += 2;
@@ -123,9 +122,9 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
             idx++;
           }
           elements.push(
-            <div key={`tbl-${i}-${idx}`} className="my-3 overflow-x-auto rounded-lg border border-emerald-500/20">
+            <div key={`tbl-${i}-${idx}`} className="my-3 overflow-x-auto rounded-lg border border-[rgba(198,160,82,0.22)]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-emerald-500/20 bg-emerald-500/10 text-zinc-900 dark:text-emerald-300">
+                <thead className="border-b border-[rgba(198,160,82,0.22)] bg-[#171819] text-[#E4C783]">
                   <tr>
                     {headers.map((h, hi) => (
                       <th key={hi} className="px-3 py-2 font-semibold">
@@ -134,11 +133,11 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-emerald-500/10">
+                <tbody className="divide-y divide-[rgba(198,160,82,0.12)]">
                   {rows.map((r, ri) => (
-                    <tr key={ri} className="hover:bg-emerald-500/5">
+                    <tr key={ri} className="hover:bg-[#171819]/70">
                       {headers.map((_, ci) => (
-                        <td key={ci} className="px-3 py-2 text-zinc-700 dark:text-zinc-300">
+                        <td key={ci} className="px-3 py-2 text-[#F4F0E7]/90">
                           {renderInline(r[ci] || '')}
                         </td>
                       ))}
@@ -155,26 +154,26 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           elements.push(<div key={`sp-${i}-${idx}`} className="h-2" />);
         } else if (trimmed.startsWith('### ')) {
           elements.push(
-            <h4 key={`h4-${i}-${idx}`} className="mt-3 mb-1 font-display text-sm font-semibold text-zinc-900 dark:text-emerald-300">
+            <h4 key={`h4-${i}-${idx}`} className="mt-3 mb-1 font-display text-sm font-semibold text-[#E4C783]">
               {renderInline(trimmed.slice(4))}
             </h4>
           );
         } else if (trimmed.startsWith('## ')) {
           elements.push(
-            <h3 key={`h3-${i}-${idx}`} className="mt-3 mb-1.5 font-display text-base font-semibold text-zinc-900 dark:text-white">
+            <h3 key={`h3-${i}-${idx}`} className="mt-3 mb-1.5 font-display text-base font-semibold text-[#F4F0E7]">
               {renderInline(trimmed.slice(3))}
             </h3>
           );
         } else if (trimmed.startsWith('# ')) {
           elements.push(
-            <h2 key={`h2-${i}-${idx}`} className="mt-3 mb-2 font-display text-lg font-bold text-zinc-900 dark:text-white">
+            <h2 key={`h2-${i}-${idx}`} className="mt-3 mb-2 font-display text-lg font-bold text-[#F4F0E7]">
               {renderInline(trimmed.slice(2))}
             </h2>
           );
         } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           elements.push(
             <div key={`li-${i}-${idx}`} className="flex gap-2 pl-1 text-sm leading-relaxed">
-              <span className="text-emerald-500">•</span>
+              <span className="text-[#C6A052]">•</span>
               <span className="flex-1">{renderInline(trimmed.slice(2))}</span>
             </div>
           );

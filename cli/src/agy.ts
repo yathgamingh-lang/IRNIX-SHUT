@@ -48,7 +48,7 @@ Usage:
       }
 
       console.log('');
-      console.log('\x1b[38;2;74;222;128mIRNIX SHUT\x1b[0m');
+      console.log('\x1b[1m\x1b[38;2;228;199;131mIRNIX SHUT\x1b[0m');
       console.log('Session connected successfully.');
       console.log('Return to PowerShell.');
       console.log('');

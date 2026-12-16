@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Request } from 'express';
 import JSZip from 'jszip';
+import { DEFAULT_GITHUB_SLUG, resolveConfiguredProductionUrl } from '../core/productionConfig.ts';
 import { buildDesktopArchive, buildFullSourceBundle } from './packager.ts';
 
 export const DESKTOP_VERSION = '2.0.0';
@@ -78,6 +79,7 @@ export function ensureCliCompiled(): void {
     'logo.js',
     'mcp.js',
     'peAnalyzer.js',
+    'productionConfig.js',
     'updater.js',
   ];
   const allExist =
@@ -112,7 +114,7 @@ export async function buildCliBundleZip(): Promise<Buffer> {
   const installerFolder = zip.folder('installer');
   const cliInstallerDir = path.join(CLI_DIR, 'installer');
   if (installerFolder && fs.existsSync(cliInstallerDir)) {
-    for (const entry of ['irnix.ps1', 'agy.cmd', 'install-cli.ps1']) {
+    for (const entry of ['irnix.ps1', 'irnix.cmd', 'agy.cmd', 'install-cli.ps1']) {
       const p = path.join(cliInstallerDir, entry);
       if (fs.existsSync(p)) installerFolder.file(entry, fs.readFileSync(p));
     }
@@ -121,7 +123,7 @@ export async function buildCliBundleZip(): Promise<Buffer> {
 }
 
 export function resolveSafeBaseUrl(req?: Request): string {
-  const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const envUrl = (process.env.IRNIX_PRODUCTION_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
   if (envUrl && /^https?:\/\/[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(envUrl)) {
     return envUrl;
   }
@@ -135,6 +137,10 @@ export function resolveSafeBaseUrl(req?: Request): string {
     }
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    return resolveConfiguredProductionUrl();
+  }
+
   const port = Number(process.env.PORT || 3000);
   return `http://localhost:${port}`;
 }
@@ -145,14 +151,14 @@ export function generateOneCommandInstallScript(baseUrl: string, manifestUrl: st
 
   return `<#
 .SYNOPSIS
-  IRNIX SHUT Official Global Windows Installer (CLI + Studio Bridge)
+  IRNIX SHUT Official Global Windows Installer (CLI + Studio Bridge · PS 5.1 & 7+)
 .DESCRIPTION
   Detects Windows version and CPU architecture, verifies HTTPS connectivity,
   downloads the official IRNIX SHUT release bundle, verifies its cryptographic
   SHA-256 digest against the release manifest, checks Authenticode signatures
   when installing signed executables, bundles a verified Node.js 22 runtime only
-  when missing, and registers global 'irnix' and 'agy' commands across Windows
-  PowerShell, PowerShell 7, and Windows CMD.
+  when missing, migrates stale localhost:3000 config entries cleanly, and registers
+  global 'irnix' and 'agy' commands across PowerShell 5.1, PowerShell 7, and CMD.
   Never disables Windows Defender, antivirus, or ExecutionPolicy.
 #>
 [CmdletBinding()]
@@ -163,7 +169,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+try {
+  $secProto = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  try {
+    $secProto = $secProto -bor ([Net.SecurityProtocolType]'Tls13')
+  } catch {}
+  [Net.ServicePointManager]::SecurityProtocol = $secProto
+} catch {}
 
 function Write-Step([string]$Message) {
   Write-Host "[IRNIX] $Message" -ForegroundColor Green
@@ -180,12 +192,26 @@ function Fail-Install([string]$Reason) {
   throw $Reason
 }
 
+function Write-Utf8NoBom([string]$FilePath, [string]$Text) {
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($FilePath, $Text, $enc)
+}
+
 if ($env:OS -ne 'Windows_NT') {
   Fail-Install "IRNIX SHUT Windows Installer requires Windows 10 or Windows 11 (detected non-Windows OS)."
 }
 
-# 1. Detect Windows version & CPU architecture
-$arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+# 1. Detect Windows version & CPU architecture (PS 5.1 & PS 7 compatible)
+$arch = 'UNKNOWN'
+try {
+  $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+} catch {
+  if ([Environment]::Is64BitOperatingSystem) {
+    $arch = 'X64'
+  } elseif ($env:PROCESSOR_ARCHITECTURE) {
+    $arch = $env:PROCESSOR_ARCHITECTURE.ToUpperInvariant()
+  }
+}
 $osCaption = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
 if (-not $osCaption) { $osCaption = "Windows NT $([System.Environment]::OSVersion.Version)" }
 
@@ -202,7 +228,7 @@ if ($arch -notin @('X64', 'AMD64')) {
 # 2. Check HTTPS connectivity & fetch signed release manifest
 Write-Step "Checking official release server connectivity..."
 try {
-  $manifest = Invoke-RestMethod -Uri $ManifestUrl -Method Get -TimeoutSec 20 -UseBasicParsing
+  $manifest = Invoke-RestMethod -Uri $ManifestUrl -Method Get -TimeoutSec 25 -UseBasicParsing
 } catch {
   Fail-Install "Unable to reach IRNIX SHUT release server at $ManifestUrl. Ensure this endpoint is public/reachable and HTTPS is active. Details: $($_.Exception.Message)"
 }
@@ -220,39 +246,41 @@ Write-Step "Downloading IRNIX SHUT CLI v$cliVersion..."
 $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("irnix-install-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
 
+$InstallRoot = Join-Path $env:LOCALAPPDATA "IRNIX-SHUT"
+$BinDir = Join-Path $InstallRoot "bin"
+$AppDir = Join-Path $InstallRoot "cli"
+$BackupDir = Join-Path $InstallRoot "backup"
+$RuntimeDir = Join-Path $InstallRoot "runtime"
+$ConfigDir = Join-Path $env:USERPROFILE ".irnix-shut"
+$Swapped = $false
+
 try {
   $bundleZip = Join-Path $tempDir "irnix-cli-bundle.zip"
-  Invoke-WebRequest -Uri $downloadUrl -OutFile $bundleZip -TimeoutSec 60 -UseBasicParsing
+  Invoke-WebRequest -Uri $downloadUrl -OutFile $bundleZip -TimeoutSec 90 -UseBasicParsing
 
   # 3. Verify cryptographic SHA-256 checksum
   Write-Step "Verifying SHA-256 cryptographic checksum..."
-  $actualHash = (Get-FileHash -Path $bundleZip -Algorithm SHA256).Hash.ToLowerInvariant()
+  $actualHash = (Get-FileHash -LiteralPath $bundleZip -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($actualHash -ne $manifestSha) {
     Fail-Install "SHA-256 verification failed! Expected $manifestSha but got $actualHash. Installation aborted."
   }
   Write-Step "SHA-256 verified: $actualHash"
 
   # 4. Prepare safe user-scope installation directories
-  $InstallRoot = Join-Path $env:LOCALAPPDATA "IRNIX-SHUT"
-  $BinDir = Join-Path $InstallRoot "bin"
-  $AppDir = Join-Path $InstallRoot "cli"
-  $RuntimeDir = Join-Path $InstallRoot "runtime"
-  $ConfigDir = Join-Path $env:USERPROFILE ".irnix-shut"
-
   New-Item -ItemType Directory -Force -Path $InstallRoot, $BinDir, $AppDir, $ConfigDir | Out-Null
 
   $stageApp = Join-Path $tempDir "cli-stage"
-  Expand-Archive -Path $bundleZip -DestinationPath $stageApp -Force
+  Expand-Archive -LiteralPath $bundleZip -DestinationPath $stageApp -Force
 
-  # Preserve existing app as backup before swap
-  $BackupDir = Join-Path $InstallRoot "backup"
-  if (Test-Path $AppDir) {
-    if (Test-Path $BackupDir) { Remove-Item -Path $BackupDir -Recurse -Force }
-    if (Get-ChildItem -Path $AppDir -ErrorAction SilentlyContinue) {
-      Copy-Item -Path $AppDir -Destination $BackupDir -Recurse -Force
+  # Preserve existing app as backup before atomic upgrade swap
+  if (Test-Path -LiteralPath $AppDir) {
+    if (Test-Path -LiteralPath $BackupDir) { Remove-Item -LiteralPath $BackupDir -Recurse -Force }
+    if (Get-ChildItem -LiteralPath $AppDir -ErrorAction SilentlyContinue) {
+      Copy-Item -LiteralPath $AppDir -Destination $BackupDir -Recurse -Force
     }
   }
   Copy-Item -Path (Join-Path $stageApp "*") -Destination $AppDir -Recurse -Force
+  $Swapped = $true
 
   # 5. Ensure compatible Node.js >=20 runtime exists (install portable Node LTS locally if absent)
   $nodeExe = $null
@@ -268,7 +296,7 @@ try {
 
   if (-not $nodeExe) {
     $localNode = Join-Path $RuntimeDir "node.exe"
-    if (Test-Path $localNode) {
+    if (Test-Path -LiteralPath $localNode) {
       $nodeExe = $localNode
     } else {
       $nodeVer = "v22.14.0"
@@ -286,14 +314,14 @@ try {
       $expectedNodeSha = ($expectedNodeLine -split "\s+")[0].ToLowerInvariant()
       $nodeZip = Join-Path $tempDir $nodeFile
       Invoke-WebRequest -Uri $nodeZipUrl -OutFile $nodeZip -UseBasicParsing -TimeoutSec 120
-      $actualNodeSha = (Get-FileHash -Path $nodeZip -Algorithm SHA256).Hash.ToLowerInvariant()
+      $actualNodeSha = (Get-FileHash -LiteralPath $nodeZip -Algorithm SHA256).Hash.ToLowerInvariant()
       if ($actualNodeSha -ne $expectedNodeSha) {
         Fail-Install "Node.js runtime SHA-256 verification failed ($actualNodeSha != $expectedNodeSha)."
       }
 
       $nodeExtract = Join-Path $tempDir "node-extract"
-      Expand-Archive -Path $nodeZip -DestinationPath $nodeExtract -Force
-      $innerDir = Get-ChildItem -Path $nodeExtract -Directory | Select-Object -First 1
+      Expand-Archive -LiteralPath $nodeZip -DestinationPath $nodeExtract -Force
+      $innerDir = Get-ChildItem -LiteralPath $nodeExtract -Directory | Select-Object -First 1
       if (-not $innerDir) { Fail-Install "Failed to extract Node.js portable runtime." }
       New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
       Copy-Item -Path (Join-Path $innerDir.FullName "*") -Destination $RuntimeDir -Recurse -Force
@@ -302,28 +330,32 @@ try {
     }
   }
 
-  # 6. Register global CMD & PowerShell wrappers ('irnix' and 'agy')
-  $nodeEscaped = $nodeExe
+  # 6. Register global CMD & PowerShell wrappers ('irnix' and 'agy') without UTF-8 BOM
   $irnixJs = Join-Path $AppDir "dist\\irnix.js"
   $agyJs = Join-Path $AppDir "dist\\agy.js"
 
-  $irnixCmd = "@echo off\`r\`n\`"$nodeEscaped\`" \`"$irnixJs\`" %*\`r\`n"
-  $agyCmd = "@echo off\`r\`n\`"$nodeEscaped\`" \`"$agyJs\`" %*\`r\`n"
-  Set-Content -Path (Join-Path $BinDir "irnix.cmd") -Value $irnixCmd -Encoding ASCII
-  Set-Content -Path (Join-Path $BinDir "agy.cmd") -Value $agyCmd -Encoding ASCII
+  $irnixCmd = "@echo off\`r\`n\`"$nodeExe\`" \`"$irnixJs\`" %*\`r\`n"
+  $agyCmd = "@echo off\`r\`n\`"$nodeExe\`" \`"$agyJs\`" %*\`r\`n"
+  [System.IO.File]::WriteAllText((Join-Path $BinDir "irnix.cmd"), $irnixCmd, [System.Text.Encoding]::ASCII)
+  [System.IO.File]::WriteAllText((Join-Path $BinDir "agy.cmd"), $agyCmd, [System.Text.Encoding]::ASCII)
 
-  $irnixPs1 = "& \`"$nodeEscaped\`" \`"$irnixJs\`" @args\`r\`nexit \`$LASTEXITCODE"
-  $agyPs1 = "& \`"$nodeEscaped\`" \`"$agyJs\`" @args\`r\`nexit \`$LASTEXITCODE"
-  Set-Content -Path (Join-Path $BinDir "irnix.ps1") -Value $irnixPs1 -Encoding UTF8
-  Set-Content -Path (Join-Path $BinDir "agy.ps1") -Value $agyPs1 -Encoding UTF8
+  $irnixPs1 = "& \`"$nodeExe\`" \`"$irnixJs\`" @args\`r\`nexit \`$LASTEXITCODE\`r\`n"
+  $agyPs1 = "& \`"$nodeExe\`" \`"$agyJs\`" @args\`r\`nexit \`$LASTEXITCODE\`r\`n"
+  Write-Utf8NoBom (Join-Path $BinDir "irnix.ps1") $irnixPs1
+  Write-Utf8NoBom (Join-Path $BinDir "agy.ps1") $agyPs1
 
-  # 7. Safely append User PATH without duplicates and notify shell sessions
+  # 7. Safely append User PATH without duplicates (case-insensitive) and notify shell sessions
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
   $segments = @()
   if ($userPath) {
-    $segments = ($userPath -split ";") | Where-Object { $_.Trim() -ne "" }
+    $segments = ($userPath -split ";") | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
   }
-  if ($segments -notcontains $BinDir) {
+  $normBin = $BinDir.TrimEnd("\").ToLowerInvariant()
+  $hasBin = $false
+  foreach ($seg in $segments) {
+    if ($seg.TrimEnd("\").ToLowerInvariant() -eq $normBin) { $hasBin = $true; break }
+  }
+  if (-not $hasBin) {
     $newUserPath = ($segments + $BinDir) -join ";"
     [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
     Write-Step "Registered $BinDir in User PATH."
@@ -346,35 +378,41 @@ public class IrnixNativeEnv {
     [void][IrnixNativeEnv]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, "Environment", 2, 3000, [ref]$res)
   } catch {}
 
-  # 8. Initialize config preserving any existing user profile & session
+  # 8. Initialize config preserving existing user settings & device-registration.dat, migrating stale localhost:3000
   $cfgPath = Join-Path $ConfigDir "config.json"
-  if (-not (Test-Path $cfgPath)) {
-    $defaultCfg = @{
-      model = "Gemini 4 Hydrogen"
-      thinkingLevel = "High"
-      ollamaUrl = "http://localhost:11434"
-      studioUrl = $BaseUrl
-      activationUrl = $BaseUrl
-      manifestUrl = $ManifestUrl
-      installedVersion = $cliVersion
-    } | ConvertTo-Json -Depth 4
-    Set-Content -Path $cfgPath -Value $defaultCfg -Encoding UTF8
-  } else {
+  $cfgObj = @{}
+  if (Test-Path -LiteralPath $cfgPath) {
     try {
-      $existing = Get-Content -Path $cfgPath -Raw | ConvertFrom-Json
-      $existing | Add-Member -NotePropertyName "studioUrl" -NotePropertyValue $BaseUrl -Force
-      $existing | Add-Member -NotePropertyName "activationUrl" -NotePropertyValue $BaseUrl -Force
-      $existing | Add-Member -NotePropertyName "manifestUrl" -NotePropertyValue $ManifestUrl -Force
-      $existing | Add-Member -NotePropertyName "installedVersion" -NotePropertyValue $cliVersion -Force
-      $existing | ConvertTo-Json -Depth 4 | Set-Content -Path $cfgPath -Encoding UTF8
+      $rawJson = [System.IO.File]::ReadAllText($cfgPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
+      $parsed = $rawJson | ConvertFrom-Json
+      foreach ($p in $parsed.PSObject.Properties) {
+        $cfgObj[$p.Name] = $p.Value
+      }
     } catch {}
   }
+  if (-not $cfgObj.ContainsKey("model")) { $cfgObj["model"] = "Gemini 4 Hydrogen" }
+  if (-not $cfgObj.ContainsKey("thinkingLevel")) { $cfgObj["thinkingLevel"] = "High" }
+  if (-not $cfgObj.ContainsKey("ollamaUrl")) { $cfgObj["ollamaUrl"] = "http://localhost:11434" }
 
-  # 9. Verify installation via 'irnix version' & 'irnix doctor'
+  if (-not $cfgObj.ContainsKey("studioUrl") -or ($cfgObj["studioUrl"] -match '^http://(localhost|127\.0\.0\.1)(:\d+)?/?$')) {
+    $cfgObj["studioUrl"] = $BaseUrl
+  }
+  if (-not $cfgObj.ContainsKey("activationUrl") -or ($cfgObj["activationUrl"] -match '^http://(localhost|127\.0\.0\.1)(:\d+)?/?$')) {
+    $cfgObj["activationUrl"] = $BaseUrl
+  }
+  $cfgObj["manifestUrl"] = $ManifestUrl
+  $cfgObj["installedVersion"] = $cliVersion
+  Write-Utf8NoBom $cfgPath ($cfgObj | ConvertTo-Json -Depth 4)
+
+  # 9. Verify both 'irnix' and 'agy' commands
   Write-Step "Verifying installation..."
   $verCheck = & (Join-Path $BinDir "irnix.cmd") version
   if ($LASTEXITCODE -ne 0) {
-    Fail-Install "Post-install verification failed."
+    Fail-Install "Post-install verification failed for 'irnix'."
+  }
+  & (Join-Path $BinDir "agy.cmd") --help | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Fail-Install "Post-install verification failed for 'agy'."
   }
 
   Write-Host ""
@@ -382,9 +420,18 @@ public class IrnixNativeEnv {
   Write-Host "  Global commands ready: 'irnix' and 'agy'" -ForegroundColor White
   Write-Host "  Next: Open PowerShell anywhere and run: irnix" -ForegroundColor Cyan
   Write-Host ""
+} catch {
+  if ($Swapped -and (Test-Path -LiteralPath $BackupDir)) {
+    Write-Warn "Rolling back to previous IRNIX SHUT CLI files..."
+    try {
+      if (Test-Path -LiteralPath $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
+      Copy-Item -LiteralPath $BackupDir -Destination $AppDir -Recurse -Force
+    } catch {}
+  }
+  throw
 } finally {
-  if (Test-Path $tempDir) {
-    Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $tempDir) {
+    Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 `;
@@ -481,19 +528,19 @@ export async function buildReleaseManifest(baseUrl: string): Promise<ReleaseMani
     desktopVersion: DESKTOP_VERSION,
     publishedAt: new Date().toISOString(),
     baseUrl,
-    githubRepo: (process.env.IRNIX_GITHUB_REPO || 'yathgamingh-lang/IRNIX-SHUT').trim(),
+    githubRepo: (process.env.IRNIX_GITHUB_REPO || DEFAULT_GITHUB_SLUG).trim(),
     architectures: ['Windows 10/11 (x64)'],
     artifacts,
     windowsExeTargets: [
       {
-        filename: 'IRNIX-SHUT-Setup-x64.exe',
-        role: 'Signed Windows Desktop NSIS Installer',
+        filename: 'IRNIX-CAPITAL-Setup-x64.exe',
+        role: 'Signed Windows Desktop NSIS Installer (IRNIX CAPITAL)',
         builtBy: '.github/workflows/windows-build.yml (windows-latest)',
         availableVia: 'GitHub Releases (compile on windows-latest runner)',
       },
       {
-        filename: 'IRNIX-SHUT-Portable-x64.exe',
-        role: 'Portable Windows Desktop Executable',
+        filename: 'IRNIX-CAPITAL-Portable-x64.exe',
+        role: 'Portable Windows Desktop Executable (IRNIX CAPITAL)',
         builtBy: '.github/workflows/windows-build.yml (windows-latest)',
         availableVia: 'GitHub Releases (compile on windows-latest runner)',
       },

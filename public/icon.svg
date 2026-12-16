@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="obsidianGlow" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#171819"/>
+      <stop offset="68%" stop-color="#0B0C0D"/>
+      <stop offset="100%" stop-color="#080909"/>
+    </radialGradient>
+    <linearGradient id="champagneGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E4C783"/>
+      <stop offset="50%" stop-color="#C6A052"/>
+      <stop offset="100%" stop-color="#8F7545"/>
+    </linearGradient>
+    <linearGradient id="innerGold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8F7545"/>
+      <stop offset="55%" stop-color="#E4C783"/>
+      <stop offset="100%" stop-color="#F4F0E7"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#obsidianGlow)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#champagneGold)" stroke-opacity="0.35" stroke-width="6"/>
+  <path d="M256 84 L406 146 V266 C406 356 341 420 256 444 C171 420 106 356 106 266 V146 Z" fill="#101112" stroke="url(#champagneGold)" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M256 116 L376 165 V262 C376 334 324 388 256 410 C188 388 136 334 136 262 V165 Z" fill="none" stroke="url(#champagneGold)" stroke-opacity="0.35" stroke-width="4"/>
+  <!-- Stylized ONEKEY Crest -->
+  <circle cx="256" cy="216" r="46" fill="none" stroke="url(#innerGold)" stroke-width="16"/>
+  <circle cx="256" cy="216" r="16" fill="url(#innerGold)"/>
+  <path d="M256 262 V358 M256 318 H292 M256 346 H284" stroke="url(#innerGold)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

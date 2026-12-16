@@ -1,41 +1,71 @@
 {
-  "name": "irnix-os-control-center",
-  "version": "0.1.0",
-  "description": "IRNIX OS Windows Edition Control Center",
-  "main": "main.js",
-  "private": true,
+  "name": "irnix-os-windows",
+  "productName": "IRNIX OS",
+  "version": "1.0.0",
+  "description": "IRNIX OS for Windows 10/11 — Desktop customization, Windhawk & Rainmeter management, system control center, safe performance engine, and SHA-256 backup recovery.",
+  "main": "dist-electron/main.js",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "lint": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "prebuild:win": "node scripts/generate-icons.mjs",
+    "build:win": "npm run prebuild:win && npm run build && npm run build:electron && electron-builder --win nsis portable --x64",
+    "build:portable": "npm run prebuild:win && npm run build && npm run build:electron && electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "firebase": "^13.5.0",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "electron": "^38.0.0",
-    "electron-builder": "^26.0.12"
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "electron": "^34.3.0",
+    "electron-builder": "^25.1.8",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2",
+    "vite": "^8.3.0"
   },
   "build": {
-    "appId": "com.irnix.os.controlcenter",
+    "appId": "ai.irnixshut.os.windows",
     "productName": "IRNIX OS",
+    "copyright": "Copyright © 2026 IRNIX SHUT",
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "files": [
-      "main.js",
-      "index.html",
-      "styles.css",
-      "renderer.js",
-      "preload.js",
-      "package.json",
-      "windows-integrations.js"
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/**/*"
     ],
     "win": {
-      "target": "nsis",
-      "artifactName": "IRNIX-OS-Setup-${version}.${ext}"
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.ico"
     },
     "nsis": {
+      "artifactName": "IRNIX-OS-Setup-x64.exe",
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "shortcutName": "IRNIX OS",
+      "uninstallDisplayName": "IRNIX OS (Windows)",
+      "include": "installer/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "IRNIX-OS-Portable-x64.exe"
     }
   }
 }

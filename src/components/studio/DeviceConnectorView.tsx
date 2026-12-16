@@ -151,12 +151,20 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
   useEffect(() => {
     let closed = false;
     let reconnectTimer: number | null = null;
+    let reconnectAttempt = 0;
+
+    const scheduleReconnect = () => {
+      if (closed) return;
+      const delayMs = Math.min(30_000, 2000 * Math.pow(2, reconnectAttempt));
+      reconnectAttempt += 1;
+      reconnectTimer = window.setTimeout(connectWs, delayMs);
+    };
 
     const connectWs = async () => {
       try {
         const headers = await authHeaders();
         const winId = `win_${ownerUid.slice(0, 12)}`;
-        await fetch('/api/connector/devices/register', {
+        const regResp = await fetch('/api/connector/devices/register', {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -169,13 +177,20 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
           }),
         });
 
+        if (!regResp.ok) {
+          setWsConnected(false);
+          scheduleReconnect();
+          return;
+        }
+
         if (closed) return;
-        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const ws = new WebSocket(`${proto}//${window.location.host}/ws/device-connector`);
+        const { resolveWsUrl } = await import('../../core/apiClient');
+        const ws = new WebSocket(resolveWsUrl('/ws/device-connector'));
         wsRef.current = ws;
 
         ws.onopen = async () => {
           const idToken = await getFirebaseIdToken();
+          if (ws.readyState !== WebSocket.OPEN) return;
           ws.send(
             JSON.stringify({
               type: 'auth',
@@ -191,7 +206,20 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
           try {
             const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
             if (msg.type === 'auth_ok') {
+              reconnectAttempt = 0;
               setWsConnected(true);
+            } else if (msg.type === 'auth_error') {
+              setWsConnected(false);
+              setBanner({
+                kind: 'error',
+                text: String(msg.error || 'Device Connector WebSocket authentication failed. Try signing out and back in.'),
+              });
+              closed = true;
+              try {
+                ws.close();
+              } catch {
+                // ignore
+              }
             } else if (msg.type === 'pairing_verified') {
               const dev = msg.device as ConnectorDevice | undefined;
               setBanner({ kind: 'success', text: 'DEVICE CONNECTED SUCCESSFULLY' });
@@ -243,12 +271,11 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
 
         ws.onclose = () => {
           setWsConnected(false);
-          if (!closed) {
-            reconnectTimer = window.setTimeout(connectWs, 4000);
-          }
+          scheduleReconnect();
         };
       } catch {
         setWsConnected(false);
+        scheduleReconnect();
       }
     };
 
@@ -317,11 +344,14 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceName: renameDraft.trim() }),
     });
-    if (resp.ok) {
-      setEditingNameFor(null);
-      setRenameDraft('');
-      await loadPairedDevices();
+    if (!resp.ok) {
+      const data = (await resp.json().catch(() => ({}))) as { error?: string };
+      setBanner({ kind: 'error', text: data.error || 'Rename failed.' });
+      return;
     }
+    setEditingNameFor(null);
+    setRenameDraft('');
+    await loadPairedDevices();
   };
 
   const handleLinkAction = async (deviceId: string, action: 'disconnect' | 'reconnect' | 'revoke') => {
@@ -430,23 +460,23 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Zone */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[rgba(198,160,82,0.18)] pb-5">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.16em] text-[#22ff88] uppercase">
+          <p className="font-mono text-[11px] tracking-[0.2em] text-[#C6A052] uppercase">
             IRNIX DEVICE CONNECTOR · CAPITAL ↔ RIVALRI BRIDGE
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-white">
+          <h1 className="font-editorial mt-1 text-3xl font-semibold text-[#F4F0E7]">
             Device Connector &amp; Mobile Command Center
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-[#A6A39B]">
             Pair IRNIX CAPITAL (Windows/Web) with IRNIX RIVALRI (Android) over real-time encrypted WebSockets with explicit system permissions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-lg border border-white/10 bg-[#0b0e12] px-3 py-2 font-mono text-xs text-zinc-300">
+          <div className="rounded-lg border border-[rgba(198,160,82,0.20)] bg-[#101112] px-3 py-2 font-mono text-xs text-[#A6A39B]">
             Relay:{' '}
-            <span className={wsConnected ? 'text-[#22ff88]' : 'text-rose-400'}>
+            <span className={wsConnected ? 'text-[#34D399]' : 'text-[#E8A3A3]'}>
               {wsConnected ? 'WS ONLINE' : 'RECONNECTING'}
             </span>
           </div>
@@ -454,7 +484,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
             type="button"
             onClick={handleListAvailableDevices}
             disabled={loadingList}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#22ff88] px-4 py-2 text-xs font-bold tracking-wide text-zinc-950 transition-colors hover:bg-[#4ade80] disabled:opacity-60"
+            className="irnix-transition inline-flex items-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold tracking-wide text-[#080909] hover:bg-[#E4C783] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
             <span>LIST AVAILABLE DEVICES</span>
@@ -466,14 +496,14 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
         <div
           className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
             banner.kind === 'success'
-              ? 'border-[#22ff88]/35 bg-[#22ff88]/10 text-[#22ff88]'
+              ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
               : banner.kind === 'error'
-                ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
-                : 'border-white/15 bg-[#10141a] text-zinc-200'
+                ? 'border-[#C95B5B]/45 bg-[#C95B5B]/10 text-[#E8A3A3]'
+                : 'border-[rgba(198,160,82,0.22)] bg-[#171819] text-[#F4F0E7]'
           }`}
         >
           <span>{banner.text}</span>
-          <button type="button" onClick={() => setBanner(null)} className="text-zinc-400 hover:text-white">
+          <button type="button" onClick={() => setBanner(null)} className="text-[#A6A39B] hover:text-[#F4F0E7]">
             Dismiss
           </button>
         </div>
@@ -484,10 +514,10 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="irnix-surface rounded-xl p-5 lg:col-span-7">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-white">
+              <h2 className="font-display text-base font-semibold text-[#F4F0E7]">
                 Available Android RIVALRI Devices ({firebaseUser?.email || 'Local Studio Account'})
               </h2>
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="font-mono text-[11px] text-[#A6A39B]">
                 {availableDevices.length} found
               </span>
             </div>
@@ -495,13 +525,13 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
               {availableDevices.map((dev) => (
                 <div
                   key={dev.deviceId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#10141a] p-3.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[rgba(198,160,82,0.18)] bg-[#171819] p-3.5"
                 >
                   <div className="flex items-center gap-3">
-                    <Smartphone className={`h-5 w-5 ${dev.online ? 'text-[#22ff88]' : 'text-zinc-500'}`} />
+                    <Smartphone className={`h-5 w-5 ${dev.online ? 'text-[#34D399]' : 'text-[#A6A39B]'}`} />
                     <div>
-                      <div className="text-sm font-semibold text-white">{dev.deviceName}</div>
-                      <div className="font-mono text-[11px] text-zinc-400">
+                      <div className="text-sm font-semibold text-[#F4F0E7]">{dev.deviceName}</div>
+                      <div className="font-mono text-[11px] text-[#A6A39B]">
                         {dev.modelName} · {dev.osVersion} · {dev.online ? 'Online' : 'Offline'} · Status:{' '}
                         <span className="uppercase">{dev.status}</span>
                       </div>
@@ -511,7 +541,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     type="button"
                     disabled={pairingBusy}
                     onClick={() => handleInitiatePairing(dev)}
-                    className="rounded-lg border border-[#22ff88]/35 bg-[#22ff88]/10 px-3.5 py-1.5 text-xs font-semibold text-[#22ff88] hover:bg-[#22ff88]/20"
+                    className="rounded-lg border border-[rgba(198,160,82,0.38)] bg-[#C6A052]/12 px-3.5 py-1.5 text-xs font-semibold text-[#E4C783] hover:bg-[#C6A052]/20"
                   >
                     {dev.status === 'paired' ? 'Re-Pair Device' : 'Generate Code'}
                   </button>
@@ -521,19 +551,19 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
           </div>
 
           {pairingSession && (
-            <div className="rounded-xl border border-[#22ff88]/35 bg-[#0b0e12] p-5 lg:col-span-5">
-              <p className="font-mono text-[11px] tracking-[0.14em] text-[#22ff88] uppercase">
+            <div className="rounded-xl border border-[rgba(198,160,82,0.35)] bg-[#101112] p-5 lg:col-span-5">
+              <p className="font-mono text-[11px] tracking-[0.16em] text-[#C6A052] uppercase">
                 ONE-TIME PAIRING CODE
               </p>
-              <h3 className="mt-1 font-display text-lg font-bold text-white">
+              <h3 className="mt-1 font-display text-lg font-bold text-[#F4F0E7]">
                 Enter on {pairingSession.androidDevice.deviceName}
               </h3>
-              <div className="my-4 rounded-lg border border-white/10 bg-[#050607] py-4 text-center font-mono text-3xl font-bold tracking-[0.2em] text-[#22ff88]">
+              <div className="my-4 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#080909] py-4 text-center font-mono text-3xl font-bold tracking-[0.2em] text-[#E4C783]">
                 {pairingSession.pairingCode}
               </div>
-              <p className="text-xs leading-relaxed text-zinc-400">
-                Open <strong className="text-white">IRNIX RIVALRI</strong> on your phone &rarr; Device Connector &rarr; enter this code. Expires at{' '}
-                <span className="font-mono text-zinc-200">
+              <p className="text-xs leading-relaxed text-[#A6A39B]">
+                Open <strong className="text-[#F4F0E7]">IRNIX RIVALRI</strong> on your phone &rarr; Device Connector &rarr; enter this code. Expires at{' '}
+                <span className="font-mono text-[#F4F0E7]">
                   {new Date(pairingSession.expiresAt).toLocaleTimeString()}
                 </span>
                 . Windows connects automatically upon confirmation.
@@ -546,12 +576,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
       {/* Main Two-Column Connected Mobile Dashboard */}
       {!activeAndroid ? (
         <div className="irnix-surface rounded-xl p-10 text-center">
-          <MonitorSmartphone className="mx-auto h-10 w-10 text-zinc-500" />
-          <h2 className="mt-4 font-display text-lg font-semibold text-white">
+          <MonitorSmartphone className="mx-auto h-10 w-10 text-[#C6A052]/70" />
+          <h2 className="mt-4 font-display text-lg font-semibold text-[#F4F0E7]">
             No Paired Android RIVALRI Device Yet
           </h2>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-400">
-            Sign into both <strong className="text-white">IRNIX CAPITAL</strong> and <strong className="text-white">IRNIX RIVALRI</strong> (Android APK) using the same Google account, then click <strong className="text-[#22ff88]">LIST AVAILABLE DEVICES</strong> above to pair securely with a short-lived <code className="font-mono">XXXX-XXXX</code> code.
+          <p className="mx-auto mt-2 max-w-lg text-sm text-[#A6A39B]">
+            Sign into both <strong className="text-[#F4F0E7]">IRNIX CAPITAL</strong> and <strong className="text-[#F4F0E7]">IRNIX RIVALRI</strong> (Android APK) using the same Google account, then click <strong className="text-[#E4C783]">LIST AVAILABLE DEVICES</strong> above to pair securely with a short-lived <code className="font-mono">XXXX-XXXX</code> code.
           </p>
         </div>
       ) : (
@@ -569,19 +599,19 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
                         aria-label="New device name"
-                        className="rounded border border-white/15 bg-[#050607] px-2.5 py-1 text-sm text-white"
+                        className="rounded border border-[rgba(198,160,82,0.22)] bg-[#171819] px-2.5 py-1 text-sm text-[#F4F0E7]"
                       />
                       <button
                         type="button"
                         onClick={() => handleRenameDevice(activeAndroid.deviceId)}
-                        className="rounded bg-[#22ff88] px-2.5 py-1 text-xs font-semibold text-zinc-950"
+                        className="rounded bg-[#C6A052] px-2.5 py-1 text-xs font-semibold text-[#080909]"
                       >
                         Save
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <h2 className="font-display text-lg font-bold text-white">
+                      <h2 className="font-display text-lg font-bold text-[#F4F0E7]">
                         {activeAndroid.deviceName}
                       </h2>
                       <button
@@ -591,13 +621,13 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                           setEditingNameFor(activeAndroid.deviceId);
                           setRenameDraft(activeAndroid.deviceName);
                         }}
-                        className="text-zinc-500 hover:text-white"
+                        className="text-[#A6A39B] hover:text-[#F4F0E7]"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   )}
-                  <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
+                  <p className="mt-0.5 font-mono text-[11px] text-[#A6A39B]">
                     {activeAndroid.modelName} · {activeAndroid.osVersion} · v{activeAndroid.appVersion}
                   </p>
                 </div>
@@ -605,10 +635,10 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                 <span
                   className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                     activeAndroid.online && activeAndroid.status === 'paired'
-                      ? 'border-[#22ff88]/35 bg-[#22ff88]/10 text-[#22ff88]'
+                      ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
                       : activeAndroid.status === 'revoked'
-                        ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
-                        : 'border-white/15 bg-[#10141a] text-zinc-400'
+                        ? 'border-[#C95B5B]/45 bg-[#C95B5B]/10 text-[#E8A3A3]'
+                        : 'border-[rgba(198,160,82,0.20)] bg-[#171819] text-[#A6A39B]'
                   }`}
                 >
                   {activeAndroid.status} · {activeAndroid.online ? 'ONLINE' : 'OFFLINE'}
@@ -616,34 +646,34 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
               </div>
 
               {/* Telemetry Grid (Tabular Numerals) */}
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 text-xs sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[rgba(198,160,82,0.14)] pt-4 text-xs sm:grid-cols-3">
                 <div>
-                  <div className="text-zinc-500">Battery</div>
-                  <div className="mt-1 flex items-center gap-1 font-mono font-semibold text-white">
-                    {activeAndroid.isCharging && <BatteryCharging className="h-3.5 w-3.5 text-[#22ff88]" />}
+                  <div className="text-[#A6A39B]">Battery</div>
+                  <div className="mt-1 flex items-center gap-1 font-mono font-semibold text-[#F4F0E7]">
+                    {activeAndroid.isCharging && <BatteryCharging className="h-3.5 w-3.5 text-[#34D399]" />}
                     <span>
                       {activeAndroid.batteryLevel !== null ? `${activeAndroid.batteryLevel}%` : '--'}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-zinc-500">Signal / Relay</div>
-                  <div className="mt-1 flex items-center gap-1 font-mono text-zinc-200">
-                    <Wifi className="h-3.5 w-3.5 text-[#22ff88]" />
+                  <div className="text-[#A6A39B]">Signal / Relay</div>
+                  <div className="mt-1 flex items-center gap-1 font-mono text-[#F4F0E7]">
+                    <Wifi className="h-3.5 w-3.5 text-[#C6A052]" />
                     <span className="capitalize">{activeAndroid.connectionQuality}</span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-zinc-500">Transport</div>
-                  <div className="mt-1 font-mono text-[11px] text-zinc-300">
+                  <div className="text-[#A6A39B]">Transport</div>
+                  <div className="mt-1 font-mono text-[11px] text-[#E4C783]">
                     {activeAndroid.relayMode === 'same_lan_optimized' ? 'LAN + WS' : 'Cloud WS'}
                   </div>
                 </div>
               </div>
 
               {/* Android Explicit Permission Status */}
-              <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
-                <div className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              <div className="mt-4 space-y-2 border-t border-[rgba(198,160,82,0.14)] pt-4">
+                <div className="text-[11px] font-semibold tracking-wider text-[#A6A39B] uppercase">
                   Active Android Permissions (User-Approved Only)
                 </div>
                 <div className="grid grid-cols-1 gap-2 text-xs">
@@ -666,12 +696,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                   ].map((perm) => (
                     <div
                       key={perm.key}
-                      className="flex items-center justify-between rounded border border-white/10 bg-[#10141a] px-3 py-2"
+                      className="flex items-center justify-between rounded border border-[rgba(198,160,82,0.16)] bg-[#171819] px-3 py-2"
                     >
-                      <span className="text-zinc-300">{perm.label}</span>
+                      <span className="text-[#F4F0E7]">{perm.label}</span>
                       <span
                         className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
-                          perm.granted ? 'text-[#22ff88]' : 'text-rose-400'
+                          perm.granted ? 'text-[#34D399]' : 'text-[#E8A3A3]'
                         }`}
                       >
                         {perm.granted ? (
@@ -690,12 +720,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
               </div>
 
               {/* Link Controls: Disconnect / Reconnect / Revoke / Call Control */}
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4 text-xs">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-[rgba(198,160,82,0.14)] pt-4 text-xs">
                 {activeAndroid.status === 'paired' ? (
                   <button
                     type="button"
                     onClick={() => handleLinkAction(activeAndroid.deviceId, 'disconnect')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#10141a] px-3 py-1.5 font-medium text-zinc-200 hover:border-white/30"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-3 py-1.5 font-medium text-[#F4F0E7] hover:border-[#C6A052]"
                   >
                     <Unlink className="h-3.5 w-3.5" />
                     <span>Disconnect</span>
@@ -704,7 +734,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleLinkAction(activeAndroid.deviceId, 'reconnect')}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#22ff88] px-3 py-1.5 font-semibold text-zinc-950 hover:bg-[#4ade80]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#C6A052] px-3 py-1.5 font-semibold text-[#080909] hover:bg-[#E4C783]"
                   >
                     <Power className="h-3.5 w-3.5" />
                     <span>Reconnect</span>
@@ -714,7 +744,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCallControl}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#22ff88]/30 bg-[#22ff88]/10 px-3 py-1.5 font-medium text-[#22ff88] hover:bg-[#22ff88]/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(198,160,82,0.34)] bg-[#C6A052]/12 px-3 py-1.5 font-medium text-[#E4C783] hover:bg-[#C6A052]/20"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
                   <span>Smart Call Control</span>
@@ -723,7 +753,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleLinkAction(activeAndroid.deviceId, 'revoke')}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-semibold text-rose-400 hover:bg-rose-500/20"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#C95B5B]/45 bg-[#C95B5B]/10 px-3 py-1.5 font-semibold text-[#E8A3A3] hover:bg-[#C95B5B]/20"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Revoke Access</span>
@@ -734,7 +764,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
             {/* Multiple Paired Devices Selector */}
             {androidPairedDevices.length > 1 && (
               <div className="irnix-surface rounded-xl p-4">
-                <div className="text-xs font-semibold text-zinc-400 uppercase">
+                <div className="text-xs font-semibold text-[#A6A39B] uppercase">
                   Paired Android Devices ({androidPairedDevices.length})
                 </div>
                 <div className="mt-2.5 space-y-2">
@@ -745,12 +775,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                       onClick={() => setSelectedDeviceId(dev.deviceId)}
                       className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs ${
                         dev.deviceId === activeAndroid.deviceId
-                          ? 'border-[#22ff88]/40 bg-[#22ff88]/10 text-white'
-                          : 'border-white/10 bg-[#10141a] text-zinc-300'
+                          ? 'border-[#C6A052]/50 bg-[#C6A052]/12 text-[#F4F0E7]'
+                          : 'border-[rgba(198,160,82,0.16)] bg-[#171819] text-[#A6A39B]'
                       }`}
                     >
                       <span>{dev.deviceName}</span>
-                      <span className="font-mono text-[11px] text-zinc-400">
+                      <span className="font-mono text-[11px] text-[#A6A39B]">
                         {dev.online ? 'ONLINE' : 'OFFLINE'}
                       </span>
                     </button>
@@ -766,12 +796,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
             <div className="irnix-surface rounded-xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <Tv className="h-4 w-4 text-[#22ff88]" />
+                  <Tv className="h-4 w-4 text-[#C6A052]" />
                   <div>
-                    <h2 className="font-display text-base font-semibold text-white">
+                    <h2 className="font-display text-base font-semibold text-[#F4F0E7]">
                       Live Mobile Screen View
                     </h2>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-[#A6A39B]">
                       Requires user-initiated Android MediaProjection consent + persistent foreground indicator on phone.
                     </p>
                   </div>
@@ -782,7 +812,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     aria-label="Stream resolution and FPS quality"
                     value={streamQuality}
                     onChange={(e) => setStreamQuality(e.target.value as 'low' | 'medium' | 'high')}
-                    className="rounded-lg border border-white/15 bg-[#050607] px-2.5 py-1.5 font-mono text-xs text-zinc-200"
+                    className="rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-2.5 py-1.5 font-mono text-xs text-[#F4F0E7]"
                   >
                     <option value="low">360p · 5 FPS</option>
                     <option value="medium">540p · 10 FPS</option>
@@ -792,7 +822,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleScreenToggle(false)}
-                      className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
+                      className="rounded-lg border border-[#C95B5B]/45 bg-[#C95B5B]/15 px-3 py-1.5 text-xs font-semibold text-[#E8A3A3] hover:bg-[#C95B5B]/25"
                     >
                       Stop Stream
                     </button>
@@ -800,7 +830,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleScreenToggle(true)}
-                      className="rounded-lg bg-[#22ff88] px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-[#4ade80]"
+                      className="rounded-lg bg-[#C6A052] px-3 py-1.5 text-xs font-semibold text-[#080909] hover:bg-[#E4C783]"
                     >
                       Start Screen Stream
                     </button>
@@ -809,34 +839,34 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     type="button"
                     aria-label="Toggle fullscreen screen preview"
                     onClick={() => setFullscreenOpen(true)}
-                    className="rounded-lg border border-white/15 p-1.5 text-zinc-300 hover:text-white"
+                    className="rounded-lg border border-[rgba(198,160,82,0.22)] p-1.5 text-[#A6A39B] hover:text-[#F4F0E7]"
                   >
                     <Maximize2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4 flex min-h-[260px] items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#050607] p-4">
+              <div className="mt-4 flex min-h-[260px] items-center justify-center overflow-hidden rounded-lg border border-[rgba(198,160,82,0.16)] bg-[#080909] p-4">
                 {screenFrame ? (
                   <div className="flex flex-col items-center gap-2">
                     <img
                       src={screenFrame.dataUrl}
                       alt={`${activeAndroid.deviceName} live screen`}
-                      className="max-h-[380px] rounded border border-white/10 object-contain"
+                      className="max-h-[380px] rounded border border-[rgba(198,160,82,0.20)] object-contain"
                     />
-                    <div className="font-mono text-[11px] text-zinc-400">
+                    <div className="font-mono text-[11px] text-[#A6A39B]">
                       {screenFrame.width}×{screenFrame.height} · {screenFrame.fps} FPS · {screenFrame.quality.toUpperCase()}
                     </div>
                   </div>
                 ) : (
                   <div className="max-w-md text-center">
-                    <Laptop className="mx-auto h-8 w-8 text-zinc-600" />
-                    <p className="mt-3 text-xs font-medium text-zinc-300">
+                    <Laptop className="mx-auto h-8 w-8 text-[#8F7545]" />
+                    <p className="mt-3 text-xs font-medium text-[#F4F0E7]">
                       {activeAndroid.screenSharingActive
                         ? 'Waiting for MediaProjection frame stream from IRNIX RIVALRI...'
                         : 'Live Mobile Screen View is inactive.'}
                     </p>
-                    <p className="mt-1 text-[11px] text-zinc-500">
+                    <p className="mt-1 text-[11px] text-[#A6A39B]">
                       No background or hidden capture occurs. Click &quot;Start Screen Stream&quot; after approving the Android screen cast system dialog on RIVALRI.
                     </p>
                   </div>
@@ -847,8 +877,8 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
             {/* Remote Mobile Control & Natural Language Command Bar */}
             <div className="irnix-surface rounded-xl p-5">
               <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-[#22ff88]" />
-                <h2 className="font-display text-base font-semibold text-white">
+                <Terminal className="h-4 w-4 text-[#C6A052]" />
+                <h2 className="font-display text-base font-semibold text-[#F4F0E7]">
                   COMMAND YOUR CONNECTED DEVICE
                 </h2>
               </div>
@@ -860,12 +890,12 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                   value={commandInput}
                   onChange={(e) => setCommandInput(e.target.value)}
                   placeholder='e.g. "Open my camera", "Show the phone screen", "Check the battery", "Reject calls from +15550199"'
-                  className="flex-1 rounded-lg border border-white/15 bg-[#050607] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-[#22ff88] focus:outline-none"
+                  className="flex-1 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#171819] px-3.5 py-2 text-sm text-[#F4F0E7] placeholder:text-[#A6A39B]/45 focus:border-[#C6A052] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={commandBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#22ff88] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#4ade80] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783] disabled:opacity-60"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{commandBusy ? 'Sending...' : 'Execute'}</span>
@@ -893,7 +923,7 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
                     type="button"
                     disabled={commandBusy}
                     onClick={() => sendMobileCommand(q.text, q.structured)}
-                    className="rounded-lg border border-white/10 bg-[#10141a] px-3 py-1.5 font-medium text-zinc-200 hover:border-[#22ff88]/40 hover:text-[#22ff88]"
+                    className="rounded-lg border border-[rgba(198,160,82,0.18)] bg-[#171819] px-3 py-1.5 font-medium text-[#F4F0E7] hover:border-[#C6A052] hover:text-[#E4C783]"
                   >
                     {q.label}
                   </button>
@@ -901,35 +931,35 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
               </div>
 
               {/* Command Execution Audit Feed */}
-              <div className="mt-5 border-t border-white/10 pt-4">
-                <div className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              <div className="mt-5 border-t border-[rgba(198,160,82,0.14)] pt-4">
+                <div className="text-[11px] font-semibold tracking-wider text-[#A6A39B] uppercase">
                   Recent Mobile Command Execution Log
                 </div>
                 <div className="mt-2.5 max-h-56 space-y-2 overflow-y-auto">
                   {commandHistory.length === 0 ? (
-                    <p className="text-xs text-zinc-500">No commands dispatched to this phone yet.</p>
+                    <p className="text-xs text-[#A6A39B]">No commands dispatched to this phone yet.</p>
                   ) : (
                     commandHistory.map((cmd) => (
                       <div
                         key={cmd.id}
-                        className="flex flex-col gap-1 rounded-lg border border-white/10 bg-[#050607] px-3 py-2 text-xs"
+                        className="flex flex-col gap-1 rounded-lg border border-[rgba(198,160,82,0.14)] bg-[#080909] px-3 py-2 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-white">{cmd.commandText}</span>
+                          <span className="font-medium text-[#F4F0E7]">{cmd.commandText}</span>
                           <span
                             className={`inline-flex items-center gap-1 font-mono text-[10px] uppercase ${
                               cmd.status === 'completed'
-                                ? 'text-[#22ff88]'
+                                ? 'text-[#34D399]'
                                 : cmd.status === 'permission_required' || cmd.status === 'failed'
-                                  ? 'text-rose-400'
-                                  : 'text-zinc-400'
+                                  ? 'text-[#E8A3A3]'
+                                  : 'text-[#A6A39B]'
                             }`}
                           >
                             {cmd.status === 'completed' && <CheckCircle2 className="h-3 w-3" />}
                             {cmd.status.replace('_', ' ')}
                           </span>
                         </div>
-                        <div className="text-[11px] text-zinc-400">{cmd.resultSummary}</div>
+                        <div className="text-[11px] text-[#A6A39B]">{cmd.resultSummary}</div>
                       </div>
                     ))
                   )}
@@ -945,16 +975,16 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex flex-col bg-[#050607]/95 p-6 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex flex-col bg-[#080909]/95 p-6 backdrop-blur-md"
         >
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <span className="font-display text-sm font-semibold text-white">
+          <div className="flex items-center justify-between border-b border-[rgba(198,160,82,0.18)] pb-3">
+            <span className="font-display text-sm font-semibold text-[#F4F0E7]">
               {activeAndroid?.deviceName || 'Mobile'} — Live Screen View
             </span>
             <button
               type="button"
               onClick={() => setFullscreenOpen(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-zinc-200 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(198,160,82,0.24)] px-3 py-1.5 text-xs text-[#F4F0E7] hover:border-[#C6A052]"
             >
               <Minimize2 className="h-3.5 w-3.5" />
               <span>Exit Fullscreen</span>
@@ -965,10 +995,10 @@ export const DeviceConnectorView: React.FC<DeviceConnectorViewProps> = ({
               <img
                 src={screenFrame.dataUrl}
                 alt="Fullscreen mobile stream"
-                className="max-h-full max-w-full rounded-lg border border-white/15 object-contain"
+                className="max-h-full max-w-full rounded-lg border border-[rgba(198,160,82,0.20)] object-contain"
               />
             ) : (
-              <p className="text-sm text-zinc-400">No active screen frames receiving.</p>
+              <p className="text-sm text-[#A6A39B]">No active screen frames receiving.</p>
             )}
           </div>
         </div>

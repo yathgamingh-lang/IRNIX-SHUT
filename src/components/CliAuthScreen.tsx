@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, ShieldAlert, ShieldCheck, Terminal, UserCheck } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  mapFirebaseAuthError,
+  signInWithEmail,
   signInWithGoogle,
   signOutFirebase,
+  signUpWithEmail,
   subscribeFirebaseAuth,
   switchGoogleAccount,
 } from '../core/firebaseClient';
@@ -32,6 +35,9 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
   const [busy, setBusy] = useState(false);
   const [completedEmail, setCompletedEmail] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [createMode, setCreateMode] = useState(false);
 
   const params = new URLSearchParams(window.location.search);
   const callbackUrl = validateLoopbackCallback(params.get('callback'));
@@ -82,79 +88,98 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
       const signedUser = isSwitch ? await switchGoogleAccount() : await signInWithGoogle();
       await sendTokenToCli(signedUser);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Google Sign-In cancelled or failed.');
+      setErrorMsg(mapFirebaseAuthError(err));
+      setBusy(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) {
+      setErrorMsg('Enter both email and password.');
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const signedUser = createMode
+        ? await signUpWithEmail({ displayName: '', email: email.trim(), password })
+        : await signInWithEmail(email.trim(), password);
+      await sendTokenToCli(signedUser);
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthError(err));
       setBusy(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#060908] px-4 py-12 text-zinc-100">
-      <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-[#0b120e] p-7 shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-emerald-500/15 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
+    <div className="flex min-h-screen items-center justify-center bg-[#080909] px-4 py-12 text-[#F4F0E7]">
+      <div className="w-full max-w-md rounded-xl border border-[rgba(198,160,82,0.24)] bg-[#101112] p-7 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
+        <div className="flex items-center gap-3 border-b border-[rgba(198,160,82,0.16)] pb-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[rgba(198,160,82,0.32)] bg-[#171819] text-[#C6A052]">
             <Terminal className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-display text-lg font-bold text-white">IRNIX SHUT Terminal Auth</h1>
-            <p className="text-xs text-zinc-400">Firebase Google Account Verification</p>
+            <h1 className="font-editorial text-xl font-semibold text-[#F4F0E7]">IRNIX SHUT Terminal Auth</h1>
+            <p className="text-xs text-[#A6A39B]">Firebase Account Verification</p>
           </div>
         </div>
 
         {!callbackUrl || !csrfState ? (
-          <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+          <div className="mt-5 rounded-xl border border-[#C95B5B]/40 bg-[#C95B5B]/10 p-4 text-sm text-[#E8A3A3]">
             <div className="flex items-center gap-2 font-semibold">
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldAlert className="h-4 w-4 text-[#C95B5B]" />
               <span>Invalid CLI Loopback Request</span>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-red-200/80">
+            <p className="mt-1 text-xs leading-relaxed text-[#E8A3A3]/85">
               For your security, IRNIX SHUT only delivers Firebase tokens to validated local loopback ports (<code className="font-mono">127.0.0.1</code>). Re-run <code className="font-mono">irnix login</code> inside PowerShell.
             </p>
             <button
               type="button"
               onClick={onReturnWebsite}
-              className="mt-4 w-full rounded-lg border border-zinc-700 bg-[#060908] px-4 py-2 text-xs font-medium text-zinc-200 hover:border-emerald-500/40"
+              className="mt-4 w-full rounded-lg border border-[rgba(198,160,82,0.24)] bg-[#080909] px-4 py-2 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
             >
               Return to IRNIX SHUT Website
             </button>
           </div>
         ) : completedEmail ? (
           <div className="mt-6 space-y-4 text-center">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[#34D399]" />
             <div>
-              <h2 className="font-display text-xl font-bold text-white">Terminal Authenticated</h2>
-              <p className="mt-1 text-sm text-emerald-300">{completedEmail}</p>
-              <p className="mt-2 text-xs text-zinc-400">
+              <h2 className="font-editorial text-2xl font-semibold text-[#F4F0E7]">Terminal Authenticated</h2>
+              <p className="mt-1 font-mono text-sm text-[#E4C783]">{completedEmail}</p>
+              <p className="mt-2 text-xs text-[#A6A39B]">
                 Your IRNIX SHUT profile is synced and your PowerShell CLI is now unlocked. You can safely close this tab.
               </p>
             </div>
           </div>
         ) : (
           <div className="mt-5 space-y-5">
-            <div className="rounded-xl border border-emerald-500/20 bg-[#060908] p-4 text-xs text-zinc-300">
-              <div className="flex items-center gap-2 font-medium text-emerald-400">
+            <div className="rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#171819] p-4 text-xs text-[#F4F0E7]">
+              <div className="flex items-center gap-2 font-medium text-[#C6A052]">
                 <ShieldCheck className="h-4 w-4" />
                 <span>Verified Loopback Target</span>
               </div>
-              <p className="mt-1 font-mono text-zinc-400">{callbackUrl.origin}</p>
+              <p className="mt-1 font-mono text-[#A6A39B]">{callbackUrl.origin}</p>
             </div>
 
             {user && !wantSwitch ? (
-              <div className="space-y-3 rounded-xl border border-emerald-500/25 bg-[#060908] p-4">
-                <div className="flex items-center gap-2 text-xs text-emerald-400">
+              <div className="space-y-3 rounded-xl border border-[rgba(198,160,82,0.22)] bg-[#171819] p-4">
+                <div className="flex items-center gap-2 text-xs text-[#C6A052]">
                   <UserCheck className="h-4 w-4" />
                   <span>Returning Firebase Account</span>
                 </div>
                 <div>
-                  <div className="font-medium text-white">{user.displayName || 'IRNIX User'}</div>
-                  <div className="text-xs text-zinc-400">
-                    {user.email} · {user.emailVerified ? 'Email verified' : 'Verification pending'}
+                  <div className="font-medium text-[#F4F0E7]">{user.displayName || 'IRNIX User'}</div>
+                  <div className="text-xs text-[#A6A39B]">
+                    {user.email} · {user.emailVerified ? 'Email verified' : 'Email verification pending'}
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => sendTokenToCli(user)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                  className="irnix-transition flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2.5 text-sm font-semibold text-[#080909] hover:bg-[#E4C783] disabled:opacity-50"
                 >
                   {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
                   <span>Continue as {user.email}</span>
@@ -164,7 +189,7 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
                     type="button"
                     disabled={busy}
                     onClick={() => handleGoogleAuth(true)}
-                    className="flex-1 rounded-lg border border-zinc-800 bg-[#0b120e] px-3 py-2 text-xs font-medium text-zinc-300 hover:border-emerald-500/40"
+                    className="flex-1 rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#101112] px-3 py-2 text-xs font-medium text-[#F4F0E7] hover:border-[#C6A052]"
                   >
                     Switch Account
                   </button>
@@ -172,31 +197,66 @@ export function CliAuthScreen({ onReturnWebsite }: CliAuthScreenProps) {
                     type="button"
                     disabled={busy}
                     onClick={() => signOutFirebase()}
-                    className="rounded-lg border border-zinc-800 bg-[#0b120e] px-3 py-2 text-xs font-medium text-zinc-400 hover:text-red-400"
+                    className="rounded-lg border border-[rgba(198,160,82,0.18)] bg-[#101112] px-3 py-2 text-xs font-medium text-[#A6A39B] hover:text-[#E8A3A3]"
                   >
                     Sign Out
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3">
-                <p className="text-xs leading-relaxed text-zinc-400">
-                  Continue with your Google account to sign in or create your IRNIX SHUT profile via Firebase Authentication.
-                </p>
+              <div className="space-y-4">
+                <form onSubmit={handleEmailAuth} className="space-y-2.5 rounded-xl border border-[rgba(198,160,82,0.20)] bg-[#171819] p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#F4F0E7]">
+                      {createMode ? 'Create Email Account' : 'Sign In with Email'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCreateMode((v) => !v)}
+                      className="text-[#C6A052] hover:text-[#E4C783] hover:underline"
+                    >
+                      {createMode ? 'Existing user? Sign In' : 'New user? Sign Up'}
+                    </button>
+                  </div>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@domain.com"
+                    className="w-full rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#080909] px-3 py-2 text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password (min 6 chars)"
+                    className="w-full rounded-lg border border-[rgba(198,160,82,0.22)] bg-[#080909] px-3 py-2 text-xs text-[#F4F0E7] focus:border-[#C6A052] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="irnix-transition flex w-full items-center justify-center gap-2 rounded-lg bg-[#C6A052] px-4 py-2 text-xs font-semibold text-[#080909] hover:bg-[#E4C783] disabled:opacity-50"
+                  >
+                    {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : null}
+                    <span>{createMode ? 'Create Account & Link CLI' : 'Sign In & Link CLI'}</span>
+                  </button>
+                </form>
+
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleGoogleAuth(wantSwitch)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                  className="irnix-transition flex w-full items-center justify-center gap-2 rounded-lg border border-[rgba(198,160,82,0.28)] bg-[#171819] px-4 py-2.5 text-xs font-semibold text-[#E4C783] hover:border-[#C6A052] disabled:opacity-50"
                 >
-                  {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
                   <span>{wantSwitch ? 'Switch Google Account' : 'Continue with Google'}</span>
                 </button>
               </div>
             )}
 
             {errorMsg && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+              <div className="rounded-lg border border-[#C95B5B]/45 bg-[#C95B5B]/10 p-3 text-xs text-[#E8A3A3]">
                 {errorMsg}
               </div>
             )}

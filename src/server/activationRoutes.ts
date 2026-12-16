@@ -70,10 +70,14 @@ async function authorizeAdminRequest(req: Request): Promise<{ ok: boolean; email
   }
 
   // Local Studio running directly on localhost when no remote host is involved
-  if (isLoopbackIp(getClientIp(req))) {
-    const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
-    if (hostHeader === 'localhost' || hostHeader === '127.0.0.1') {
-      return { ok: true, email: 'local-studio' };
+  const socketAddr = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '').trim();
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').toLowerCase().split(',')[0].split(':')[0].trim();
+  if ((socketAddr === '127.0.0.1' || socketAddr === '::1') && isLoopbackIp(getClientIp(req))) {
+    if (!forwardedHost || forwardedHost === 'localhost' || forwardedHost === '127.0.0.1') {
+      const hostHeader = String(req.headers.host || '').toLowerCase().split(':')[0];
+      if (hostHeader === 'localhost' || hostHeader === '127.0.0.1') {
+        return { ok: true, email: 'local-studio' };
+      }
     }
   }
 
