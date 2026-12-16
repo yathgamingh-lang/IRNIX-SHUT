@@ -25,6 +25,13 @@ jobs:
           cache: npm
           cache-dependency-path: desktop-app/package-lock.json
 
+      - name: Install shared Studio dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Shared Studio dependency installation failed' }
+
       - name: Install CAPITAL dependencies
         working-directory: desktop-app
         shell: pwsh
