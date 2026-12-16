@@ -440,11 +440,20 @@ export function initDbSchema(targetDb: DatabaseSync): void {
     ON onekey_security_events(created_at DESC);
 `);
 
-  const pluginCols = targetDb.prepare('PRAGMA table_info(plugins)').all() as Array<{ name: string }>;
-  const existingCols = new Set(pluginCols.map((c) => c.name));
   const addPluginCol = (col: string, ddl: string) => {
-    if (!existingCols.has(col)) {
+    // Re-read schema for every column: initDbSchema may be called repeatedly
+    // or concurrently by test/bootstrap paths against an already-migrated DB.
+    const existingCols = targetDb
+      .prepare('PRAGMA table_info(plugins)')
+      .all() as Array<{ name: string }>;
+    if (existingCols.some((column) => column.name === col)) return;
+    try {
       targetDb.exec(`ALTER TABLE plugins ADD COLUMN ${col} ${ddl}`);
+    } catch (error) {
+      // Another initializer may have added this column between PRAGMA and ALTER.
+      if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) {
+        throw error;
+      }
     }
   };
   addPluginCol('latest_version', "TEXT NOT NULL DEFAULT '2.0.0'");
