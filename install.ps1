@@ -154,7 +154,7 @@ function Verify-ExeSignature([string]$ExePath) {
       Write-WarnMsg "Authenticode signature not present (unsigned CI release); integrity relies on SHA-256 verification."
     }
     default {
-      Fail-Irnix "Authenticode signature check FAILED ($($sig.Status): $($sig.StatusMessage)). Aborting installation."
+      Fail-Irnix ("Authenticode signature check FAILED ({0}: {1}). Aborting installation." -f $sig.Status, $sig.StatusMessage)
     }
   }
 }
