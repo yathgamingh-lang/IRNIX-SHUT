@@ -1,5 +1,5 @@
 # IRNIX SHUT production container
-FROM node:22-bookworm-slim
+FROM node:24.12-bookworm-slim
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV IRNIX_DATA_DIR=/var/data
