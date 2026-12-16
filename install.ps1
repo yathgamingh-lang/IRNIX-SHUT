@@ -247,7 +247,7 @@ try {
       Write-Utf8NoBom (Join-Path $BinDir 'irnix.ps1') ('& "$PSScriptRoot\irnix.exe" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
       Write-Utf8NoBom (Join-Path $BinDir 'agy.ps1') ('& "$PSScriptRoot\agy.exe" @args' + [Environment]::NewLine + 'exit $LASTEXITCODE')
       $installedMode = 'standalone-exe'
-      Write-Step "Installed standalone Windows binaries (irnix.exe & agy.exe — no manual Node.js needed)."
+      Write-Step 'Installed standalone Windows binaries (irnix.exe and agy.exe - no manual Node.js needed).'
     } else {
       $bundleStage = Join-Path $tempDir "IRNIX-SHUT-CLI-Bundle.zip"
       $hasBundle = & $DownloadVerifiedGh @('IRNIX-SHUT-CLI-Bundle-1.0.0.zip') $bundleStage
