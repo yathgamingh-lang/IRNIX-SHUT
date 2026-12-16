@@ -52,4 +52,4 @@ jobs:
       - name: Build website
         run: npm run build
       - name: Run Ecosystem, ONEKEY & Security Test Suites
-        run: npx tsx --test src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts src/server/onekeyFull.test.ts
+        run: npx tsx --test --test-concurrency=1 src/core/intentRouter.test.ts src/server/distribution.test.ts src/server/securityAndWorkflow.test.ts src/server/activationAndE2E.test.ts src/server/deviceConnector.test.ts src/server/plugins.test.ts src/server/osCoupons.test.ts src/server/ecosystem.test.ts src/server/onekeyFull.test.ts
