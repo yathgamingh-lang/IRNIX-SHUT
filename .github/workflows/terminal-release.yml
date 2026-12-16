@@ -162,11 +162,11 @@ jobs:
           path: dist-terminal/*
 
       - name: Publish Terminal GitHub Release
-        if: startsWith(github.ref, 'refs/tags/cli-v') || github.event.inputs.release_tag != ''
+        if: startsWith(github.ref, 'refs/tags/cli-v') || github.event.inputs.release_tag != '' || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          name: "IRNIX Terminal ${{ github.event.inputs.release_tag || github.ref_name }}"
+          tag_name: ${{ github.event.inputs.release_tag || (startsWith(github.ref, 'refs/tags/cli-v') && github.ref_name) || format('terminal-build-{0}', github.run_number) }}
+          name: "IRNIX Terminal ${{ github.event.inputs.release_tag || (startsWith(github.ref, 'refs/tags/cli-v') && github.ref_name) || format('terminal-build-{0}', github.run_number) }}"
           generate_release_notes: true
           files: |
             dist-terminal/install.ps1
