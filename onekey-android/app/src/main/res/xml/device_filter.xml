@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Match USB devices generically; do not assume an unverified BeatO VID/PID. -->
-    <usb-device />
-</resources>
