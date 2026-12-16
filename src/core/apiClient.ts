@@ -234,7 +234,12 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   let signal = init?.signal;
   if (!signal && typeof AbortController !== 'undefined' && !targetUrl.includes('/api/ai/chat/stream')) {
     const controller = new AbortController();
-    timeoutId = window.setTimeout(() => controller.abort(new Error('Request timed out after 25s.')), 25_000);
+    const isOneKeyAiRequest = targetUrl.includes('/api/onekey/assistant');
+    const timeoutMs = isOneKeyAiRequest ? 90_000 : 25_000;
+    timeoutId = window.setTimeout(
+      () => controller.abort(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`)),
+      timeoutMs
+    );
     signal = controller.signal;
   }
 
