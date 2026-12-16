@@ -65,7 +65,9 @@ async function defaultGenerateOneKeyAi(params: {
     throw new Error('GEMINI_API_KEY is not configured in the server environment.');
   }
   const ai = new GoogleGenAI({ apiKey });
-  const model = resolveGeminiModel('gemini-4-hydrogen');
+  // Use public Gemini Developer API model IDs. The former IRNIX-branded
+  // "gemini-4-hydrogen" alias is not a dependable public model identifier.
+  const candidateModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
   const systemInstruction =
     params.mode === 'portable'
       ? 'You are IRNIX Portable AI inside IRNIX SHUT ONEKEY. Respond concisely in 1-4 sentences suited for mobile voice/text readout. Never claim to perform OS-level privileged actions outside Web/PWA APIs; explain safe confirmation steps clearly.'
@@ -75,18 +77,34 @@ async function defaultGenerateOneKeyAi(params: {
     ? `Recent ONEKEY conversation:\n${params.historyText}\n\nUser request:\n${params.prompt}`
     : params.prompt;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-    },
-  });
+  let reply = '';
+  let model = candidateModels[0];
+  let lastError: unknown;
+  for (const candidate of candidateModels) {
+    try {
+      const response = await ai.models.generateContent({
+        model: candidate,
+        contents,
+        config: {
+          systemInstruction,
+          ...(candidate === 'gemini-3.8-flash'
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+        },
+      });
+      reply = (response.text || '').trim();
+      model = candidate;
+      if (reply) break;
+      lastError = new Error('Gemini returned an empty response.');
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!reply) throw lastError || new Error('No configured Gemini model returned a response.');
 
   const intentAction = detectPortableIntent(params.prompt);
   return {
-    reply: (response.text || '').trim() || 'Ready.',
+    reply,
     model,
     intentAction,
   };
