@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  IRNIX SHUT Official Global Windows Installer (Windows 10 & 11 x64 · PowerShell 5.1 & 7+)
+  IRNIX SHUT Official Global Windows Installer (Windows 10 & 11 x64 - PowerShell 5.1 & 7+)
 .DESCRIPTION
   Supports global one-command installation on Windows 10 & 11 (64-bit x64):
     irm https://raw.githubusercontent.com/yathgamingh-lang/IRNIX-SHUT/main/install.ps1 | iex
@@ -118,7 +118,7 @@ $effectiveProdUrl = if ($BaseUrl) {
 }
 
 Write-Host ""
-Write-Host "  IRNIX SHUT AI — Global Windows Installer (PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor))" -ForegroundColor Cyan
+Write-Host "  IRNIX SHUT AI - Global Windows Installer (PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor))" -ForegroundColor Cyan
 Write-Host "  OS: $osCaption | Architecture: $arch" -ForegroundColor Gray
 Write-Host "  Backend: $effectiveProdUrl" -ForegroundColor Gray
 Write-Host "  GitHub: https://github.com/$GitHubOwner/$GitHubRepo" -ForegroundColor Gray
@@ -355,23 +355,26 @@ try {
     if ([string]::Equals($seg.Trim().TrimEnd('\'), $normalizedBin, [System.StringComparison]::OrdinalIgnoreCase)) { $alreadyInPath = $true; break }
   }
   if (-not $alreadyInPath) {
-    $newUserPath = @($segments + $BinDir) -join ';'
-    [System.Environment]::SetEnvironmentVariable('Path', $newUserPath, [System.EnvironmentVariableTarget]::User)
-    Write-Step "Added $BinDir to User PATH."
+    $segments = @($segments) + @($BinDir)
+    $newUserPath = $segments -join ';'
+    [Environment]::SetEnvironmentVariable('Path', $newUserPath, 'User')
+    Write-Step ('Added ' + $BinDir + ' to User PATH.')
   }
-  if (($env:Path -split ";" | ForEach-Object { $_.Trim().TrimEnd('\') }) -notcontains $normalizedBin) {
-    $env:Path = "$BinDir;$env:Path"
+  $currentPathSegments = $env:Path -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') }
+  if ($currentPathSegments -notcontains $normalizedBin) {
+    $env:Path = $BinDir + ';' + $env:Path
   }
 
   try {
-    Add-Type -TypeDefinition @"
+    $interopSource = @"
 using System;
 using System.Runtime.InteropServices;
 public class IrnixWinEnvSync {
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
   public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 }
-"@ -ErrorAction SilentlyContinue
+"@
+    Add-Type -TypeDefinition $interopSource -ErrorAction SilentlyContinue
     $resPtr = [UIntPtr]::Zero
     [void][IrnixWinEnvSync]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, "Environment", 2, 3000, [ref]$resPtr)
   } catch {}
@@ -430,7 +433,7 @@ public class IrnixWinEnvSync {
   }
 
   Write-Host ""
-  Write-Host "  IRNIX SHUT installed cleanly ($verOut · $tagName)" -ForegroundColor Green
+  Write-Host "  IRNIX SHUT installed cleanly ($verOut - $tagName)" -ForegroundColor Green
   Write-Host "  Commands ready: 'irnix' (PowerShell) and 'agy' (CMD)" -ForegroundColor White
   Write-Host "  Activation Server: $resolvedActivation" -ForegroundColor Gray
   Write-Host ""
