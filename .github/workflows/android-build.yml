@@ -1,4 +1,4 @@
-name: Build IRNIX RIVALRI Android APK
+name: Build IRNIX RIVALRI Studio Android APK
 
 on:
   push:
