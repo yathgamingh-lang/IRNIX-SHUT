@@ -9,8 +9,8 @@ COPY package.json package-lock.json ./
 # npm install reconciles the lockfile during the image build; npm ci would fail.
 RUN npm install --include=dev --no-audit --no-fund
 COPY . .
-RUN npm install --prefix cli --include=dev --no-audit --no-fund \\
-    && npm run build --prefix cli \\
+RUN npm install --prefix cli --include=dev --no-audit --no-fund \
+    && npm run build --prefix cli \
     && npm run build
 RUN mkdir -p /var/data && chown -R node:node /app /var/data
 USER node
