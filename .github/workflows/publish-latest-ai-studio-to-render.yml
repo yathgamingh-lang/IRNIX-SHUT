@@ -1,0 +1,123 @@
+name: Publish latest Google AI Studio ZIP to Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_replace:
+        description: "Replace the current website source on main with the latest Google AI Studio ZIP"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: irnix-render-source-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: inputs.confirm_replace == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout integration branch (ZIP source)
+        uses: actions/checkout@v4
+        with:
+          ref: integration/google-ai-studio-v9
+          path: source-branch
+          persist-credentials: false
+
+      - name: Checkout production main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: production
+          token: ${{ github.token }}
+
+      - name: Validate uploaded archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="source-branch/migration/irnix-shut-render-ready.zip"
+          test -f "$ZIP" || { echo "::error::Upload the prepared ZIP to integration/google-ai-studio-v9 at migration/irnix-shut-render-ready.zip first."; exit 1; }
+          unzip -t "$ZIP"
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          test -f extracted/server.ts
+          test -f extracted/package.json
+          test -f extracted/Dockerfile
+          test -f extracted/src/App.tsx
+          echo "Validated latest source archive."
+
+      - name: Build-test latest source before publishing
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: npm
+          cache-dependency-path: source-branch/package.json
+      - name: Install and build-test
+        working-directory: source-branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ../build-source
+          unzip -q migration/irnix-shut-render-ready.zip -d ../build-source
+          cd ../build-source
+          npm install --include=dev --no-audit --no-fund
+          npm run build
+
+      - name: Back up current production main
+        shell: bash
+        run: |
+          set -euo pipefail
+          BACKUP="backup/main-before-latest-ai-studio-${GITHUB_RUN_ID}"
+          git -C production push origin "HEAD:refs/heads/$BACKUP"
+          echo "Created backup branch: $BACKUP"
+
+      - name: Overlay latest website source (preserve native apps and workflows)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf production/src production/public
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='native/' \
+            --exclude='.aistudio/' \
+            --exclude='node_modules/' \
+            --exclude='dist/' \
+            build-source/ production/
+          git -C production config user.name "github-actions[bot]"
+          git -C production config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C production add -A
+          git -C production commit -m "Deploy latest Google AI Studio IRNIX SHUT source"
+          git -C production push origin HEAD:main
+
+      - name: Wait for Render to serve the new backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            BODY="$(curl -fsS --max-time 15 https://irnix-shut.onrender.com/api/health || true)"
+            if [ -n "$BODY" ] && BODY="$BODY" python - <<'PY'
+          import json, os, sys
+          try:
+              payload = json.loads(os.environ["BODY"])
+          except Exception:
+              sys.exit(1)
+          sys.exit(0 if payload.get("service") == "irnix-shut" and payload.get("ok") is True else 1)
+          PY
+            then
+              echo "Latest IRNIX backend health check passed: $BODY"
+              exit 0
+            fi
+            echo "Waiting for Render deployment ($attempt/30)..."
+            sleep 20
+          done
+          echo "::error::Render did not report the expected latest backend health response in time. Inspect Render deploy logs; the backup branch is available."
+          exit 1
