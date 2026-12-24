@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import './style.css';
 
-const API_ORIGIN = 'https://ais-pre-ruiwdlizytd5ldhsvoauog-963949437283.asia-east1.run.app';
+const API_ORIGIN = 'https://irnix-shut.onrender.com';
 window.irnixNative = {
   platform: 'android',
   request: async (path, data, method = 'POST') => {
