@@ -1,0 +1,54 @@
+name: Build IRNIX RESIABNE 8 Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, integration/google-ai-studio-v9]
+    paths:
+      - "native/irnix-resiabne-8/**"
+      - ".github/workflows/build-resiabne-exe.yml"
+    tags:
+      - "resiabne-v8.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resiabne-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: native/irnix-resiabne-8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build NSIS installer and portable EXE
+        run: npm run build:exe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRNIX-RESIABNE-8-Windows
+          path: native/irnix-resiabne-8/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/resiabne-v8.')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: IRNIX RESIABNE 8 ${{ github.ref_name }}
+          files: native/irnix-resiabne-8/dist/*.exe
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
