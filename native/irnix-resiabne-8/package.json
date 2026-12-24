@@ -6,7 +6,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",
-    "build:exe": "electron-builder --win nsis portable"
+    "build:exe": "electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -15,10 +15,32 @@
   "build": {
     "appId": "app.irnix.resiabne8",
     "productName": "IRNIX RESIABNE 8",
-    "directories": { "output": "dist" },
-    "files": ["electron/**/*", "app/**/*", "package.json"],
-    "win": { "target": ["nsis", "portable"], "artifactName": "${productName}-${version}-${target}.${ext}" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "portable": { "artifactName": "IRNIX-RESIABNE-8-Portable.exe" }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "${productName}-${version}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "IRNIX-RESIABNE-8-Portable.exe"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yathgamingh-lang/IRNIX-SHUT.git",
+    "directory": "native/irnix-resiabne-8"
   }
 }
