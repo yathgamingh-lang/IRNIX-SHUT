@@ -1,0 +1,7 @@
+{
+  "appId": "app.irnix.rivrotry8",
+  "appName": "IRNIX RIVROTRY 8",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
