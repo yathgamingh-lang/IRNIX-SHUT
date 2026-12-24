@@ -18,11 +18,19 @@ window.irnixNative = {
     return { status: response.status, ok: response.status >= 200 && response.status < 300, data: response.data || {} };
   },
   secureGet: async () => {
+    // Missing one item must not discard the other: first-run users have a
+    // verified session before they have entered their V9 API key.
+    let session = null;
+    let apiKey = '';
     try {
-      const session = await SecureStoragePlugin.get({ key: 'irnix-v8-session' });
-      const apiKey = await SecureStoragePlugin.get({ key: 'irnix-v9-api-key' });
-      return { session: JSON.parse(session.value), apiKey: apiKey.value };
-    } catch { return {}; }
+      const stored = await SecureStoragePlugin.get({ key: 'irnix-v8-session' });
+      session = JSON.parse(stored.value);
+    } catch { /* no session stored yet */ }
+    try {
+      const stored = await SecureStoragePlugin.get({ key: 'irnix-v9-api-key' });
+      apiKey = stored.value || '';
+    } catch { /* API key is entered after session verification */ }
+    return { session, apiKey };
   },
   secureSet: async (value) => {
     if (!value || (!value.session && !value.apiKey)) {
