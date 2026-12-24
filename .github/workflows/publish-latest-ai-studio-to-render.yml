@@ -108,7 +108,7 @@ jobs:
               payload = json.loads(os.environ["BODY"])
           except Exception:
               sys.exit(1)
-          sys.exit(0 if payload.get("service") == "irnix-shut" and payload.get("ok") is True else 1)
+          sys.exit(0 if payload.get("service") == "irnix-shut" and payload.get("ok") is True and payload.get("sessionCodeStorage") == "neon-postgres" and payload.get("liveGenerationReady") is True else 1)
           PY
             then
               echo "Latest IRNIX backend health check passed: $BODY"
