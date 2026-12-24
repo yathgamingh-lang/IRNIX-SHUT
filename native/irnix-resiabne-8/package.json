@@ -1,0 +1,24 @@
+{
+  "name": "irnix-resiabne-8",
+  "version": "8.0.0",
+  "private": true,
+  "description": "IRNIX RESIABNE 8 Windows companion for IRNIX SHUT V8",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.irnix.resiabne8",
+    "productName": "IRNIX RESIABNE 8",
+    "directories": { "output": "dist" },
+    "files": ["electron/**/*", "app/**/*", "package.json"],
+    "win": { "target": ["nsis", "portable"], "artifactName": "${productName}-${version}-${target}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "portable": { "artifactName": "IRNIX-RESIABNE-8-Portable.exe" }
+  }
+}
