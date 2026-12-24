@@ -36,4 +36,4 @@ window.irnixNative = {
   },
   openExternal: (url) => Browser.open({ url })
 };
-await import('./app.js');
+import('./app.js');
