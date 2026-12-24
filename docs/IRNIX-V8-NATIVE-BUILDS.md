@@ -6,7 +6,7 @@ The latest Google AI Studio ZIP contains `IRNIX_V8_BUILD_GUIDE.md`. Its requeste
 - `native/irnix-rivrotry-8` — Capacitor Android APK, package ID `app.irnix.rivrotry8`.
 
 Both clients use the exact backend origin specified in the ZIP build guide:
-`https://ais-pre-ruiwdlizytd5ldhsvoauog-963949437283.asia-east1.run.app`.
+`https://irnix-shut.onrender.com`.
 They implement the guide's one-time Session to sign verification endpoint and V9 API-key format gate, then call `POST /api/v8/agent`. The key is stored locally using Windows safeStorage or Android Keystore-backed secure storage; it is not sent to the agent endpoint because the backend contract does not define an API-key authorization header.
 
 ## Run builds
